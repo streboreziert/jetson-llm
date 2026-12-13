@@ -177,12 +177,15 @@ Edit `config.env` before building the image. On a running Jetson, the file is at
 
 ```mermaid
 flowchart LR
-    A["NVIDIA SD card image"] --> B["build-image.sh<br/>adds jetson-llm"]
-    B --> C["jetson-llm-model.img"]
-    C -- "flash and boot" --> D["NVIDIA first-boot setup<br/>license, user, Wi-Fi"]
-    D --> E["Install llama.cpp<br/>with CUDA"]
-    E --> F["Download the model"]
-    F --> G["Chat page and API<br/>on port 8080"]
+    subgraph PC["On your computer"]
+        direction TB
+        A["NVIDIA SD card image"] --> B["build-image.sh<br/>adds jetson-llm"] --> C["jetson-llm-model.img"]
+    end
+    subgraph J["On the Jetson, first boot"]
+        direction TB
+        D["NVIDIA first-boot setup<br/>license, user, Wi-Fi"] --> E["Install llama.cpp<br/>with CUDA"] --> F["Download the model"] --> G["Chat page and API<br/>on port 8080"]
+    end
+    C -- "flash and boot" --> D
 ```
 
 `build-image.sh` mounts the image's root partition (inside a small Docker container on a Mac) and
