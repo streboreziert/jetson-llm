@@ -185,7 +185,7 @@ flowchart LR
         direction TB
         D["NVIDIA first-boot setup<br/>license, user, Wi-Fi"] --> E["Install llama.cpp<br/>with CUDA"] --> F["Download the model"] --> G["Chat page and API<br/>on port 8080"]
     end
-    C -- "flash and boot" --> D
+    PC -- "flash and boot" --> J
 ```
 
 `build-image.sh` mounts the image's root partition (inside a small Docker container on a Mac) and
