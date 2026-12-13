@@ -1,0 +1,13 @@
+[Unit]
+Description=Local LLM chat server (llama.cpp)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=jetsonllm
+ExecStart=/opt/jetson-llm/run-server.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

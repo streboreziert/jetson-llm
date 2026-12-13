@@ -1,0 +1,14 @@
+[Unit]
+Description=jetson-llm first-boot setup (installs llama.cpp and downloads the model)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/opt/jetson-llm/state/setup-done
+
+[Service]
+Type=simple
+ExecStart=/opt/jetson-llm/setup.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

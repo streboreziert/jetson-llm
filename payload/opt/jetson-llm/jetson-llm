@@ -1,0 +1,85 @@
+#!/bin/bash
+# jetson-llm - manage the local LLM server on this Jetson.
+set -uo pipefail
+JL_DIR=${JL_DIR:-/opt/jetson-llm}
+# shellcheck source=lib.sh
+. "$JL_DIR/lib.sh"
+load_config
+RAM=$(board_ram_gb)
+L4T=$(board_l4t_major)
+L4T=${L4T:-99}
+
+usage() {
+    cat <<EOF
+Usage: jetson-llm <command>
+
+  status          show the model, the server state and the chat address
+  models          list the models (* = fits this board)
+  use <model>     download a model and switch to it (sudo); <model> can also be a .gguf link
+  logs            follow the setup and server logs
+  restart         restart the server (sudo), e.g. after editing $JL_CONFIG
+  setup           run the first-boot setup again (sudo)
+EOF
+}
+
+need_root() {
+    if [ "$(id -u)" -ne 0 ]; then echo "This needs sudo: sudo jetson-llm $*" >&2; exit 1; fi
+}
+
+cmd_status() {
+    local ip
+    echo "Board:   $(board_model) ($RAM GB RAM, L4T R$L4T)"
+    echo "Model:   $(cat "$JL_STATE/model-name" 2>/dev/null || echo 'none yet')"
+    if [ -f "$JL_STATE/setup-done" ]; then
+        echo "Setup:   done"
+    else
+        echo "Setup:   $(systemctl is-active jetson-llm-setup.service 2>/dev/null) (follow it with: jetson-llm logs)"
+    fi
+    echo "Server:  $(systemctl is-active jetson-llm.service 2>/dev/null)"
+    echo "Chat:    $(chat_url)"
+    for ip in $(hostname -I 2>/dev/null); do
+        case $ip in *:*) ;; *) echo "         http://$ip:$PORT" ;; esac
+    done
+    echo "API:     $(chat_url)/v1  (OpenAI-compatible)"
+}
+
+cmd_use() {
+    need_root use "$@"
+    if [ -z "${1:-}" ]; then echo "Usage: sudo jetson-llm use <model>   (list: jetson-llm models)" >&2; exit 1; fi
+    case $1 in
+        http://* | https://*) MODEL=custom MODEL_URL=$1 ;;
+        *) MODEL=$1 ;;
+    esac
+    resolve_model "$RAM" "$L4T" || { echo "$M_NOTE" >&2; exit 1; }
+    if [ -n "$M_NOTE" ]; then
+        echo "$M_NOTE" >&2
+        echo "Nothing changed. Pick one marked with * in: jetson-llm models" >&2
+        exit 1
+    fi
+    download_model || exit 1
+    use_model
+    set_config MODEL "$MODEL"
+    set_config MODEL_URL "${MODEL_URL:-}"
+    systemctl restart jetson-llm.service
+    echo "Switched to $M_NAME. It is loading now; chat at $(chat_url)"
+}
+
+cmd_setup() {
+    need_root setup
+    rm -f "$JL_STATE/setup-done"
+    systemctl stop jetson-llm.service 2>/dev/null
+    systemctl enable jetson-llm-setup.service >/dev/null 2>&1
+    systemctl restart jetson-llm-setup.service
+    echo "Setup is running. Watch it at $(chat_url) or with: jetson-llm logs"
+}
+
+case ${1:-} in
+    status | "") cmd_status ;;
+    models) list_models "$RAM" "$L4T" ;;
+    use) shift; cmd_use "$@" ;;
+    logs) exec journalctl -u jetson-llm-setup.service -u jetson-llm.service -n 50 -f ;;
+    restart) need_root restart; systemctl restart jetson-llm.service && echo "Restarted. Chat at $(chat_url)" ;;
+    setup) cmd_setup ;;
+    -h | --help | help) usage ;;
+    *) usage >&2; exit 1 ;;
+esac
