@@ -19,6 +19,7 @@ Usage: jetson-llm <command>
   logs            follow the setup and server logs
   restart         restart the server (sudo), e.g. after editing $JL_CONFIG
   setup           run the first-boot setup again (sudo)
+  --version       show the jetson-llm version
 EOF
 }
 
@@ -80,6 +81,7 @@ case ${1:-} in
     logs) exec journalctl -u jetson-llm-setup.service -u jetson-llm.service -n 50 -f ;;
     restart) need_root restart; systemctl restart jetson-llm.service && echo "Restarted. Chat at $(chat_url)" ;;
     setup) cmd_setup ;;
+    -v | --version | version) echo "jetson-llm $JL_VERSION" ;;
     -h | --help | help) usage ;;
     *) usage >&2; exit 1 ;;
 esac

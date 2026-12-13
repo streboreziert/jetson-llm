@@ -16,7 +16,7 @@ case $in in
     *) echo "Don't know this file type: $in (use the .zip from NVIDIA, a .img or a .img.xz)" >&2; exit 1 ;;
 esac
 size=$(stat -c %s "$out")
-if [ "$size" -lt 1000000000 ]; then
+if [ "$size" -lt "${MIN_IMAGE_BYTES:-1000000000}" ]; then
     echo "The unpacked image is only $size bytes. Is this NVIDIA's SD card image?" >&2
     rm -f "$out"; exit 1
 fi

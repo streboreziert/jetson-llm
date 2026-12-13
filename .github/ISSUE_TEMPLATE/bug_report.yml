@@ -1,0 +1,57 @@
+name: Bug report
+description: Something didn't work on your Jetson or while building the image
+labels: [bug]
+body:
+  - type: dropdown
+    id: board
+    attributes:
+      label: Board
+      options:
+        - Jetson Nano 4GB
+        - Jetson Nano 2GB
+        - Jetson Orin Nano 8GB
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: jetpack
+    attributes:
+      label: JetPack version
+      placeholder: e.g. 4.6.1, 6.2
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: e.g. gemma-3-1b
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where did it go wrong?
+      options:
+        - Building the image (build-image.sh)
+        - First-boot setup
+        - Running the chat server
+        - install.sh on a running Jetson
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `jetson-llm status`
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The end of `jetson-llm logs`, or the output of build-image.sh.
+      render: text

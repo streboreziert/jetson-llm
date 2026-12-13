@@ -3,6 +3,7 @@
 
 JL_DIR=${JL_DIR:-/opt/jetson-llm}
 JL_SYSROOT=${JL_SYSROOT:-}   # tests point this at a fake /etc and /proc
+JL_NET_CHECK_URL=${JL_NET_CHECK_URL:-https://huggingface.co}
 JL_CONFIG=$JL_DIR/config.env
 JL_MODELS=$JL_DIR/models.conf
 JL_STATE=$JL_DIR/state
@@ -10,6 +11,8 @@ JL_MODEL_DIR=$JL_DIR/models
 JL_STATUS_DIR=$JL_DIR/status
 JL_LOG=$JL_STATE/setup.log
 JL_USER=jetsonllm
+# shellcheck disable=SC2034  # used by the jetson-llm command and setup.sh
+JL_VERSION=$(cat "$JL_DIR/VERSION" 2>/dev/null || echo dev)
 
 # Prebuilt llama.cpp (build b5050) with CUDA 10.2 for the original Jetson Nano, compiled with gcc 8.5
 # by Karl Kreier: github.com/kreier/llama.cpp-jetson.nano. Pinned to one commit and checked by SHA-256.
@@ -52,26 +55,92 @@ log() {
     if [ -w "$JL_STATE" ]; then echo "$line" >>"$JL_LOG"; fi
 }
 
-html_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+html_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'; }
+esc() { printf '%s' "$*" | html_escape; }
 
-# write_page HEADLINE [DETAIL] - rewrites the setup progress page that setup.sh serves on $PORT.
+# ---- setup progress page --------------------------------------------------------------------
+# setup.sh serves $JL_STATUS_DIR on $PORT while it works; llama-server takes the port over at the end.
+
+JL_STEPS=("NVIDIA first-boot setup" "Internet connection" "Install llama.cpp" "Download the model" "Start the chat server")
+JL_STEP=0       # current step, 1-based (0 = not started)
+JL_PCT=''       # download progress in percent, shown as a bar
+JL_ERROR=''     # non-empty when the current step failed
+JL_SUBTITLE=''  # board and model, once known
+
+# shellcheck disable=SC2034
+step() { JL_STEP=$1 JL_PCT='' JL_ERROR=''; }
+
+# write_page HEADLINE [DETAIL] - rewrites the progress page.
 write_page() {
     [ -w "$JL_STATUS_DIR" ] || return 0
-    local tmp=$JL_STATUS_DIR/.index.html
-    cat >"$tmp" <<EOF
-<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="5">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>jetson-llm setup</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:3rem auto;padding:0 1rem;color:#222}
-.d{color:#555}pre{background:#f4f4f4;padding:1rem;overflow:auto;font-size:13px;white-space:pre-wrap}</style>
-</head><body>
-<h1>Setting up your local LLM</h1>
-<p><b>$(printf '%s' "$1" | html_escape)</b></p>
-<p class="d">$(printf '%s' "${2:-}" | html_escape)</p>
-<p class="d">This page refreshes by itself. When setup is done, the chat opens here.</p>
-<pre>$(tail -n 15 "$JL_LOG" 2>/dev/null | html_escape)</pre>
+    local tmp=$JL_STATUS_DIR/.index.html i cls n=${#JL_STEPS[@]}
+    {
+        cat <<'EOF'
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>jetson-llm · setting up</title>
+<noscript><meta http-equiv="refresh" content="5"></noscript>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#14171c;--muted:#5d6673;--line:#e3e6ea;--ok:#16a34a;--run:#2563eb;--err:#dc2626;--code:#f1f3f5}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--fg:#e6edf3;--muted:#8b949e;--line:#30363d;--ok:#3fb950;--run:#58a6ff;--err:#f85149;--code:#0d1117}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif}
+main{max-width:40rem;margin:0 auto;padding:3rem 1.25rem}
+header{display:flex;gap:.9rem;align-items:center;margin-bottom:1.5rem}
+header svg{flex:none}h1{font-size:1.35rem;margin:0}.sub{margin:.1rem 0 0;color:var(--muted);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5rem 1.25rem}
+ol{list-style:none;margin:0;padding:0}li{display:flex;gap:.85rem;padding:.9rem 0;border-bottom:1px solid var(--line)}li:last-child{border:0}li>div{flex:1;min-width:0}
+.dot{flex:none;width:1.4rem;height:1.4rem;border-radius:50%;border:2px solid var(--line);margin-top:.05rem;display:grid;place-items:center;font-size:.8rem;font-weight:700;color:#fff}
+.done .dot{background:var(--ok);border-color:var(--ok)}.done .dot::after{content:"✓"}
+.active .dot{border-color:var(--run);border-top-color:transparent;animation:spin 1s linear infinite}
+.error .dot{background:var(--err);border-color:var(--err)}.error .dot::after{content:"!"}
+.todo b{color:var(--muted);font-weight:500}li p{margin:.2rem 0 0}.d{color:var(--muted);font-size:.88rem;word-break:break-word}
+.error p:first-of-type{color:var(--err)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:.55rem;overflow:hidden}.bar i{display:block;height:100%;background:var(--run);border-radius:3px}
+details{margin-top:1rem}summary{cursor:pointer;color:var(--muted);font-size:.9rem}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:.8rem;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;max-height:22rem;overflow:auto}
+footer{margin-top:1.25rem;color:var(--muted);font-size:.85rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style></head>
+<body><main id="jl-setup">
+<header><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#16a34a"/><rect x="11" y="11" width="22" height="22" rx="3" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M16 4v6M22 4v6M28 4v6M16 34v6M22 34v6M28 34v6M4 16h6M4 22h6M4 28h6M34 16h6M34 22h6M34 28h6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="22" r="3.5" fill="#fff"/></svg>
+<div><h1>Setting up your local LLM</h1>
+EOF
+        printf '<p class="sub">%s</p></div></header>\n<div class="card"><ol>\n' "$(esc "${JL_SUBTITLE:-jetson-llm}")"
+        for ((i = 1; i <= n; i++)); do
+            if ((i < JL_STEP)); then cls="done"
+            elif ((i == JL_STEP)); then cls=active; [ -n "$JL_ERROR" ] && cls=error
+            else cls=todo
+            fi
+            printf '<li class="%s"><span class="dot"></span><div><b>%s</b>' "$cls" "$(esc "${JL_STEPS[i - 1]}")"
+            if ((i == JL_STEP)); then
+                printf '<p>%s</p>' "$(esc "$1")"
+                if [ -n "${2:-}" ]; then printf '<p class="d">%s</p>' "$(esc "$2")"; fi
+                if [ -n "$JL_PCT" ]; then printf '<div class="bar"><i style="width:%s%%"></i></div>' "$JL_PCT"; fi
+            fi
+            printf '</div></li>\n'
+        done
+        printf '</ol></div>\n<details><summary>Setup log</summary><pre>%s</pre></details>\n' \
+            "$(tail -n 40 "$JL_LOG" 2>/dev/null | html_escape)"
+        cat <<'EOF'
+<footer>This page updates by itself. When setup is done, the chat opens at this same address.</footer>
+</main>
+<script>
+// Swap in the new page every 5 s without closing the log; once llama-server answers instead, load the chat.
+setInterval(async () => {
+  try {
+    const html = await (await fetch(location.href, {cache: "no-store"})).text();
+    if (!html.includes('id="jl-setup"')) return location.reload();
+    const next = new DOMParser().parseFromString(html, "text/html").getElementById("jl-setup");
+    const open = document.querySelector("details")?.open;
+    document.getElementById("jl-setup").replaceWith(next);
+    if (open) document.querySelector("details").open = true;
+  } catch (e) { /* server is switching over; try again */ }
+}, 5000);
+</script>
 </body></html>
 EOF
-    mv -f "$tmp" "$JL_STATUS_DIR/index.html"
+    } >"$tmp" && mv -f "$tmp" "$JL_STATUS_DIR/index.html"
 }
 
 # status HEADLINE [DETAIL] - logs a step and shows it on the progress page.
@@ -206,6 +275,10 @@ download_model() {
     pid=$!
     while kill -0 "$pid" 2>/dev/null; do
         have=$(( $(stat -c %s "$part" 2>/dev/null || echo 0) / 1048576 ))
+        if [ "${M_SIZE_MB:-0}" -gt 0 ]; then
+            JL_PCT=$(( have * 100 / M_SIZE_MB ))
+            [ "$JL_PCT" -le 99 ] || JL_PCT=99
+        fi
         progress "Downloading $M_NAME" "$have MB$of"
         sleep 5
     done
@@ -217,6 +290,7 @@ download_model() {
         return 1
     fi
     mv -f "$part" "$dest"
+    JL_PCT=''
     log "Downloaded $dest"
 }
 

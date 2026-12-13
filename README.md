@@ -1,169 +1,233 @@
-# jetson-llm
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="jetson-llm: pick a model, flash the card, boot, chat" width="100%">
+</p>
 
-Pick a model, build an SD card image, flash it, boot the Jetson. It installs llama.cpp with
-GPU (CUDA) support, downloads the model and starts a chat web page plus an OpenAI-compatible
-API. You never type a command on the Jetson.
+<p align="center">
+  <a href="https://github.com/streboreziert/jetson-llm/actions/workflows/ci.yml"><img src="https://github.com/streboreziert/jetson-llm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Jetson-Nano%20%7C%20Orin%20Nano-76B900?logo=nvidia&logoColor=white" alt="Jetson Nano and Orin Nano">
+  <img src="https://img.shields.io/badge/runtime-llama.cpp%20%2B%20CUDA-informational" alt="llama.cpp with CUDA">
+</p>
 
-Everything is open source: [llama.cpp](https://github.com/ggml-org/llama.cpp) for inference
-and open-weight models from Hugging Face.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#models">Models</a> ·
+  <a href="#using-it">Using it</a> ·
+  <a href="docs/how-it-works.md">How it works</a> ·
+  <a href="docs/troubleshooting.md">Troubleshooting</a>
+</p>
 
-| Board | JetPack | llama.cpp | Default model |
+---
+
+**jetson-llm** turns NVIDIA's official Jetson SD card image into one that sets up a local LLM on
+its own. Pick a model, build the image, flash it and boot. The Jetson installs
+[llama.cpp](https://github.com/ggml-org/llama.cpp) with GPU acceleration, downloads the model
+and serves a chat page and an OpenAI-compatible API on your network. You never type a command
+on the Jetson.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/setup-page-dark.png">
+    <img src="docs/assets/setup-page-light.png" alt="The setup progress page shown at http://jetson.local:8080 during first boot" width="560">
+  </picture>
+  <br><sub>First boot: a progress page on <code>http://&lt;jetson&gt;.local:8080</code>, which becomes the chat when setup is done.</sub>
+</p>
+
+## Features
+
+- **No terminal on the Jetson.** Setup runs at first boot and reports progress in your browser.
+- **GPU on the original Nano too.** The 2019 Jetson Nano is stuck on CUDA 10.2. It gets a pinned,
+  checksum-verified CUDA build of llama.cpp, so models run on the GPU instead of the CPU.
+- **14 tested model presets** from 0.5B to 8B (Qwen, Gemma, Llama), or any GGUF link.
+- **Picks safely.** A model too big for the board is swapped for one that fits, with a note in the log.
+- **Recovers by itself.** Each step resumes where it stopped after a network drop or reboot.
+- **Chat page plus an OpenAI-compatible API**, so existing apps and SDKs work unchanged.
+- **Runs unprivileged** as a `jetsonllm` user, with an optional API key.
+- **Switch models later** with one command: `sudo jetson-llm use qwen2.5-1.5b`.
+
+## Supported hardware
+
+| Board | Software | llama.cpp | Default model |
 |---|---|---|---|
-| Jetson Nano 4GB (2019) | 4.6.x (L4T R32) | Prebuilt CUDA 10.2 build b5050 ([kreier/llama.cpp-jetson.nano](https://github.com/kreier/llama.cpp-jetson.nano)) | gemma-3-1b |
-| Jetson Nano 2GB | 4.6.x (L4T R32) | same | qwen2.5-0.5b |
-| Jetson Orin Nano 8GB | 6 or newer | Built from source with CUDA on the Jetson | gemma-3-4b |
+| Jetson Nano 4GB (2019) | JetPack 4.6.x SD card image | Prebuilt CUDA 10.2 build, pinned by SHA-256 | `gemma-3-1b` |
+| Jetson Nano 2GB | JetPack 4.6.x SD card image | Same | `qwen2.5-0.5b` |
+| Jetson Orin Nano 8GB | JetPack 6.x SD card image | Built on the board with CUDA | `gemma-3-4b` |
+| Jetson Orin Nano 8GB | JetPack 7.x (installed from NVIDIA's ISO) | Built on the board with CUDA | `gemma-3-4b`, using [`install.sh`](#already-running-jetson) |
+
+> [!NOTE]
+> From JetPack 7.2, NVIDIA installs the Orin Nano from an ISO on a USB stick, not from an SD card
+> image. Install JetPack that way, then run `sudo ./install.sh` on the Jetson. You get the same
+> setup without building an image.
 
 ## Quick start
 
-You need a computer with Docker Desktop (macOS) or a Linux PC, a 32 GB or bigger microSD card,
-and about 30 GB of free disk space.
+**You need:** a Mac with [Docker Desktop](https://www.docker.com/products/docker-desktop/) or a Linux PC,
+a microSD card of 32 GB or more, and about 30 GB of free disk space.
 
-1. **Download NVIDIA's SD card image** for your board:
-   - Jetson Nano: the JetPack 4.6.x SD card image (4GB or 2GB version) from the
-     [JetPack archive](https://developer.nvidia.com/embedded/jetpack-archive).
-   - Jetson Orin Nano: the SD card image from the [JetPack page](https://developer.nvidia.com/embedded/jetpack).
-     Kits with old firmware need NVIDIA's firmware update before JetPack 6 boots.
+1. **Download NVIDIA's SD card image** for your board: for the Jetson Nano, the JetPack 4.6.x image
+   from the [JetPack archive](https://developer.nvidia.com/embedded/jetpack-archive). For the Orin Nano,
+   the JetPack 6 image from the [JetPack page](https://developer.nvidia.com/embedded/jetpack).
 
-2. **Pick a model** in `config.env`:
+2. **Get jetson-llm and pick a model:**
 
    ```sh
-   MODEL=gemma-3-1b        # or auto, or any name from ./build-image.sh --list
+   git clone https://github.com/streboreziert/jetson-llm && cd jetson-llm
+   ./build-image.sh --list          # see the models
+   nano config.env                  # set MODEL=..., or leave MODEL=auto
    ```
 
-3. **Build the image**:
+3. **Build the image:**
 
    ```sh
    ./build-image.sh ~/Downloads/jetson-nano-jp461-sd-card-image.zip
    ```
 
-   This writes `out/jetson-llm-<model>.img`. NVIDIA's image is left unchanged.
+   This writes `out/jetson-llm-<model>.img` and leaves NVIDIA's download unchanged.
 
-4. **Flash** that file to the microSD card with [balenaEtcher](https://etcher.balena.io/)
-   or Raspberry Pi Imager ("Use custom").
+4. **Flash** `out/jetson-llm-<model>.img` with [balenaEtcher](https://etcher.balena.io/) or Raspberry Pi Imager.
 
-5. **Boot the Jetson** and go through NVIDIA's first-boot setup once: license, user name,
-   Wi-Fi or Ethernet. Use a screen and keyboard, or the micro-USB serial console if headless.
+5. **Boot** and finish NVIDIA's first-boot setup once: the license, your user name, and Wi-Fi or
+   Ethernet. Use a screen and keyboard, or the micro-USB serial console.
 
-6. **Open `http://<jetson-name>.local:8080`** in a browser on the same network. It shows
-   setup progress, then turns into the chat. The first setup takes about 5–15 minutes on a
-   Nano, mostly the model download, or 30–60 minutes on an Orin Nano while llama.cpp compiles.
+6. **Open `http://<jetson-name>.local:8080`** on any device on the same network.
 
-NVIDIA's first-boot setup stays in place on purpose: that is where you accept NVIDIA's license
-and create your own user. jetson-llm waits for it to finish, then starts working.
+On a Nano, first-time setup takes about 5–15 minutes, mostly the model download. On an Orin Nano
+it takes 30–60 minutes, because llama.cpp is compiled on the board.
+
+> [!TIP]
+> NVIDIA's first-boot setup is kept on purpose. That is where you accept NVIDIA's license and create
+> your own user and password. jetson-llm waits for it to finish, then takes over.
 
 ## Models
 
-```text
-./build-image.sh --list
-```
-
 | Model | Size | Runs on | Notes |
-|---|---|---|---|
-| qwen2.5-0.5b | 469 MB | all | Fastest; fits the Nano 2GB |
-| tinyllama-1.1b | 638 MB | all | Small classic chat model |
-| gemma-3-1b | 769 MB | all | Best small all-rounder; default on the Nano 4GB |
-| llama-3.2-1b | 771 MB | all | |
-| qwen2.5-1.5b | 1066 MB | Nano 4GB, Orin | Stronger than 1B, still quick |
-| qwen2.5-coder-1.5b | 1066 MB | Nano 4GB, Orin | Code helper |
-| llama-3.2-3b | 1926 MB | Nano 4GB, Orin | Biggest that fits a Nano 4GB (slow there) |
-| qwen2.5-3b | 2008 MB | Nano 4GB, Orin | |
-| qwen3-1.7b-q8 | 1750 MB | Orin | Qwen3, thinking mode |
-| gemma-3-4b | 2374 MB | Orin | Default on the Orin Nano |
-| qwen3-4b | 2382 MB | Orin | |
-| qwen2.5-7b | 4466 MB | Orin | |
-| llama-3.1-8b | 4693 MB | Orin | |
-| qwen3-8b | 4795 MB | Orin | Largest that fits 8 GB |
+|---|---:|---|---|
+| `qwen2.5-0.5b` | 469 MB | all | Fastest. Fits the Nano 2GB |
+| `tinyllama-1.1b` | 638 MB | all | Small classic chat model |
+| `gemma-3-1b` | 769 MB | all | Best small all-rounder. Default on the Nano 4GB |
+| `llama-3.2-1b` | 771 MB | all | |
+| `qwen2.5-1.5b` | 1.0 GB | Nano 4GB, Orin | Stronger than the 1B models, still quick |
+| `qwen2.5-coder-1.5b` | 1.0 GB | Nano 4GB, Orin | Coding help |
+| `llama-3.2-3b` | 1.9 GB | Nano 4GB, Orin | Largest that fits a Nano 4GB (slow there) |
+| `qwen2.5-3b` | 2.0 GB | Nano 4GB, Orin | |
+| `qwen3-1.7b-q8` | 1.7 GB | Orin | Qwen3, thinking mode |
+| `gemma-3-4b` | 2.3 GB | Orin | Default on the Orin Nano |
+| `qwen3-4b` | 2.3 GB | Orin | Qwen3, thinking mode |
+| `qwen2.5-7b` | 4.4 GB | Orin | |
+| `llama-3.1-8b` | 4.6 GB | Orin | |
+| `qwen3-8b` | 4.7 GB | Orin | Largest that fits 8 GB |
 
-On the original Nano, a 1B model generates about 6 tokens per second. Qwen3 models need a newer
-llama.cpp than the CUDA 10.2 build has, so they run only on Orin. If you pick a model that
-doesn't fit the board, setup uses the default for that board and says so in the log.
+All are Q4_K_M GGUF files from Hugging Face, except where the name says otherwise. On the original
+Nano, a 1B model generates about 6 tokens per second. Qwen3 needs a newer llama.cpp than the
+Nano's CUDA 10.2 build, so it runs only on Orin.
 
-Any other GGUF works too:
+To run any other GGUF file:
 
 ```sh
 MODEL=custom
 MODEL_URL=https://huggingface.co/<user>/<repo>/resolve/main/<file>.gguf
 ```
 
-To add a preset, add a line to `models.conf`. Each model has its own license on Hugging Face
-(Llama and Gemma have their own terms).
+Each model comes with its own license; Llama and Gemma have their own terms.
 
-## After setup
+## Using it
 
-On the Jetson (over SSH or the console):
+Open the chat page at `http://<jetson-name>.local:8080`, or use the API from any OpenAI client:
 
-```sh
-jetson-llm status              # model, server state, addresses
-jetson-llm models              # * = fits this board, d = already downloaded
-sudo jetson-llm use qwen2.5-1.5b   # download another model and switch to it
-jetson-llm logs                # follow setup and server logs
-sudo jetson-llm restart        # after editing /opt/jetson-llm/config.env
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://jetson.local:8080/v1", api_key="none")  # or your API_KEY
+reply = client.chat.completions.create(
+    model="gemma-3-1b",
+    messages=[{"role": "user", "content": "Explain PWM in one paragraph."}],
+)
+print(reply.choices[0].message.content)
 ```
 
-Use the API from any program that talks to OpenAI:
+On the Jetson itself:
 
-```sh
-curl http://jetson.local:8080/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{"messages":[{"role":"user","content":"Hello!"}]}'
+```text
+jetson-llm status                  model, server state and addresses
+jetson-llm models                  presets; * = fits this board, d = downloaded
+sudo jetson-llm use <model|url>    download another model and switch to it
+jetson-llm logs                    follow setup and server logs
+sudo jetson-llm restart            apply edits to /opt/jetson-llm/config.env
+sudo jetson-llm setup              run first-boot setup again
 ```
 
-Set `API_KEY` in `config.env` if other people share your network. Without it, anyone on the
-network can use the chat.
+## Configuration
 
-## Already have a running Jetson?
+Edit `config.env` before building the image. On a running Jetson, the file is at `/opt/jetson-llm/config.env`.
 
-Skip the image and install on it directly:
-
-```sh
-git clone https://github.com/streboreziert/jetson-llm && cd jetson-llm
-nano config.env
-sudo ./install.sh
-```
-
-## Settings (`config.env`)
-
-| Setting | Default | |
+| Setting | Default | Description |
 |---|---|---|
-| `MODEL` | `auto` | Model name, `auto` or `custom` |
-| `MODEL_URL` | | `.gguf` link for `MODEL=custom` |
-| `CONTEXT` | `2048` | Context length; 4096–8192 is fine on an Orin Nano |
-| `PORT` | `8080` | Web page and API port |
-| `API_KEY` | | Password for the API and web page |
-| `GPU_LAYERS` | `99` | Layers on the GPU (99 = all) |
-| `HEADLESS` | `yes` | Boot to a text console from the second boot on, freeing about 1 GB of RAM |
-| `SWAP_GB` | `4` | Swap file on boards with 4 GB or less |
-| `LLAMA_CPP_REF` | `master` | llama.cpp branch or tag built on Orin |
+| `MODEL` | `auto` | Preset name, `auto` (pick for the board) or `custom` |
+| `MODEL_URL` | | `.gguf` link used when `MODEL=custom` |
+| `CONTEXT` | `2048` | Context length in tokens. 4096–8192 is fine on an Orin Nano |
+| `PORT` | `8080` | Port for the chat page and API |
+| `API_KEY` | | Requires this key for the API and chat. Empty means open to your network |
+| `GPU_LAYERS` | `99` | Model layers to put on the GPU (99 = all) |
+| `HEADLESS` | `yes` | Boot to a text console from the second boot on. Frees about 1 GB of RAM |
+| `SWAP_GB` | `4` | Swap file size on boards with 4 GB or less |
+| `LLAMA_CPP_REF` | `master` | llama.cpp branch or tag to build on Orin |
 | `EXTRA_ARGS` | | Extra `llama-server` flags |
 
 ## How it works
 
-- `build-image.sh` unpacks NVIDIA's image, mounts its root partition (in a small Ubuntu Docker
-  container on macOS), copies in `/opt/jetson-llm` and enables `jetson-llm-setup.service`.
-- On boot, `setup.sh` waits for NVIDIA's first-boot setup and the internet, detects the board,
-  installs llama.cpp (pinned prebuilt binaries checked by SHA-256 on the Nano, a CUDA build
-  from source on Orin), downloads the model, then starts `jetson-llm.service`, which runs
-  `llama-server` as an unprivileged `jetsonllm` user.
-- Every step skips work already done, so if anything fails (no network, full disk), the
-  service retries a minute later and continues where it stopped. The reason shows on the web page.
+```mermaid
+flowchart LR
+    A["NVIDIA SD card image"] --> B["build-image.sh<br/>adds jetson-llm"]
+    B --> C["jetson-llm-model.img"]
+    C -- "flash and boot" --> D["NVIDIA first-boot setup<br/>license, user, Wi-Fi"]
+    D --> E["Install llama.cpp<br/>with CUDA"]
+    E --> F["Download the model"]
+    F --> G["Chat page and API<br/>on port 8080"]
+```
 
-## Troubleshooting
+`build-image.sh` mounts the image's root partition (inside a small Docker container on a Mac) and
+adds `/opt/jetson-llm` plus two systemd services. At boot, `jetson-llm-setup.service` waits for
+NVIDIA's setup and the network, detects the board, installs llama.cpp, downloads the model and
+hands over to `jetson-llm.service`, which runs `llama-server`.
+[docs/how-it-works.md](docs/how-it-works.md) covers the details.
 
-- **The page doesn't open.** Try the Jetson's IP address instead of `.local`
-  (`hostname -I` on the Jetson, or check your router). Some networks block `.local` names.
-- **Stuck at "Waiting for NVIDIA's first-boot setup".** Finish the setup on the Jetson's screen
-  or serial console.
-- **The model server keeps restarting.** The model is probably too big. Run
-  `sudo jetson-llm use gemma-3-1b`, or set `HEADLESS=yes` and reboot to free the desktop's memory.
-- **Docker errors on macOS.** Docker Desktop has to be running. It needs about 30 GB of free space.
+## Already running Jetson?
+
+Skip the image and install straight onto the Jetson:
+
+```sh
+git clone https://github.com/streboreziert/jetson-llm && cd jetson-llm
+nano config.env
+sudo ./install.sh                   # or: sudo ./install.sh --model qwen2.5-1.5b
+```
+
+## Development
+
+```sh
+make lint     # shellcheck every script
+make test     # 46 tests: model logic, image patching, a simulated first boot (needs sudo)
+```
+
+```text
+build-image.sh              builds the SD card image (macOS through Docker, or Linux)
+install.sh                  installs on a running Jetson
+config.env, models.conf     settings and model presets
+payload/opt/jetson-llm/     what goes onto the Jetson: setup, server launcher, jetson-llm command
+payload/etc/systemd/        the setup and server services
+tools/                      image patching helpers
+tests/run.sh                test suite, also run by CI on every push
+```
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), including how to add a model preset.
 
 ## Credits
 
-- [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT)
-- CUDA 10.2 builds for the Jetson Nano by Karl Kreier:
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov and contributors (MIT)
+- CUDA 10.2 builds of llama.cpp for the Jetson Nano by Karl Kreier:
   [kreier/llama.cpp-jetson.nano](https://github.com/kreier/llama.cpp-jetson.nano)
-- Models from Qwen, Google, Meta, TinyLlama and the GGUF conversions by ggml-org, bartowski and TheBloke
+- Models from Qwen, Google, Meta and TinyLlama, with GGUF conversions by ggml-org, bartowski and TheBloke
 
 ## License
 
-MIT
+[MIT](LICENSE) © 2026 Roberts Treize. NVIDIA, Jetson and JetPack are trademarks of NVIDIA
+Corporation. This project is not affiliated with NVIDIA.

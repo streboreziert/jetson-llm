@@ -13,7 +13,7 @@ mkdir -p "$dest/state" "$dest/models" "$dest/status" "$dest/bin" "$dest/lib"
 install -m 644 "$src/opt/jetson-llm/lib.sh" "$dest/"
 install -m 755 "$src/opt/jetson-llm/setup.sh" "$src/opt/jetson-llm/run-server.sh" \
     "$src/opt/jetson-llm/jetson-llm" "$dest/"
-install -m 644 "$repo/config.env" "$repo/models.conf" "$dest/"
+install -m 644 "$repo/config.env" "$repo/models.conf" "$repo/VERSION" "$dest/"
 if [ -n "$model" ]; then
     sed -i "s|^MODEL=.*|MODEL=$model|" "$dest/config.env"
 fi

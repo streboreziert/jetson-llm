@@ -25,12 +25,15 @@ stop_status_page() {
 trap stop_status_page EXIT
 
 fail() {
+    JL_ERROR=1
     status "Setup stopped: $1" "${2:+$2 }It tries again in a minute. Details: journalctl -u jetson-llm-setup"
     sleep 60
     exit 1
 }
 
-write_page "Starting setup"
+log "jetson-llm $JL_VERSION setup starting"
+step 1
+write_page "Checking NVIDIA's first-boot setup"
 start_status_page
 
 if ! has_login_user; then
@@ -39,22 +42,25 @@ if ! has_login_user; then
     until has_login_user; do sleep 10; done
 fi
 
-if ! curl -fsS -m 15 -o /dev/null https://huggingface.co; then
+step 2
+if ! curl -fsS -m 15 -o /dev/null "$JL_NET_CHECK_URL"; then
     status "Waiting for internet" "Connect the Jetson to Wi-Fi or Ethernet."
-    until curl -fsS -m 15 -o /dev/null https://huggingface.co; do sleep 10; done
+    until curl -fsS -m 15 -o /dev/null "$JL_NET_CHECK_URL"; do sleep 10; done
 fi
 
 L4T=$(board_l4t_major)
 RAM=$(board_ram_gb)
 [ -n "$L4T" ] || fail "this doesn't look like a Jetson" "/etc/nv_tegra_release is missing."
-status "Found $(board_model)" "L4T R$L4T, $RAM GB RAM"
+log "Board: $(board_model), L4T R$L4T, $RAM GB RAM"
 
 resolve_model "$RAM" "$L4T" || fail "$M_NOTE"
 if [ -n "$M_NOTE" ]; then log "Note: $M_NOTE"; fi
 log "Model: $M_NAME ($M_URL)"
+JL_SUBTITLE="$(board_model) · $RAM GB · $M_NAME"
 
 setup_swap "$RAM" || log "Could not create the swap file; carrying on without it."
 
+step 3
 if [ ! -f "$JL_STATE/runtime-ok" ]; then
     if [ "$L4T" -le 32 ]; then
         status "Installing llama.cpp" "CUDA 10.2 build for the original Jetson Nano"
@@ -67,6 +73,7 @@ if [ ! -f "$JL_STATE/runtime-ok" ]; then
     log "llama.cpp is ready"
 fi
 
+step 4
 download_model || fail "could not get the model"
 use_model
 ensure_service_user || fail "could not create the $JL_USER user"
@@ -76,7 +83,8 @@ if [ "$HEADLESS" = yes ] && [ "$(systemctl get-default)" != multi-user.target ];
         log "The desktop is switched off from the next boot (HEADLESS=yes), which frees memory for the model."
 fi
 
-status "Starting the model" "Loading can take a few minutes the first time."
+step 5
+status "Loading $M_NAME" "This can take a few minutes the first time."
 stop_status_page
 systemctl daemon-reload
 systemctl enable jetson-llm.service >/dev/null 2>&1

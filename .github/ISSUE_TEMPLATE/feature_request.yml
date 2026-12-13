@@ -1,0 +1,11 @@
+name: Feature or model request
+description: Suggest an improvement or a model preset
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: For a model, include the Hugging Face GGUF link and the board you want to run it on.
+    validations:
+      required: true

@@ -41,6 +41,10 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$image" ] || { usage >&2; exit 1; }
 [ -f "$image" ] || die "no such file: $image"
+case $image in
+    *.iso | *.ISO)
+        die "that's an installer ISO (JetPack 7 and newer). Install JetPack from it on the Jetson, then run 'sudo ./install.sh' there." ;;
+esac
 
 # Check the model name before spending minutes on the image.
 if [ -z "$model" ]; then
