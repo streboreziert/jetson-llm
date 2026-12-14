@@ -43,9 +43,13 @@ if ! has_login_user; then
 fi
 
 step 2
-if ! curl -fsS -m 15 -o /dev/null "$JL_NET_CHECK_URL"; then
+if ! net_ok; then
     status "Waiting for internet" "Connect the Jetson to Wi-Fi or Ethernet."
-    until curl -fsS -m 15 -o /dev/null "$JL_NET_CHECK_URL"; do sleep 10; done
+    until net_ok; do sleep 10; done
+fi
+if ! command -v curl >/dev/null; then
+    status "Installing curl" "NVIDIA's image doesn't include it; setup needs it for downloads."
+    apt_install curl || fail "could not install curl" "apt-get failed; the log above shows why."
 fi
 
 L4T=$(board_l4t_major)

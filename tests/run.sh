@@ -80,6 +80,13 @@ for m in qwen2.5-0.5b gemma-3-1b gemma-3-4b; do
     check "default model $m is in models.conf" "[ -n \"\$(model_line $m)\" ]"
 done
 
+# NVIDIA's JetPack 4.6 image has wget but no curl: the internet check must work with wget alone.
+mkdir -p "$work/nocurl"
+printf '#!/bin/sh\nexit 0\n' >"$work/nocurl/wget"; chmod +x "$work/nocurl/wget"
+check "internet check works with wget when curl is missing" "(PATH=$work/nocurl; net_ok)"
+printf '#!/bin/sh\nexit 4\n' >"$work/nocurl/wget"
+check "internet check fails when wget can't connect" "! (PATH=$work/nocurl; net_ok)"
+
 cp "$repo/config.env" "$work/config.env"
 # shellcheck disable=SC2034  # read by lib.sh
 JL_CONFIG=$work/config.env

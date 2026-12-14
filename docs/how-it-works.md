@@ -32,8 +32,8 @@ progress page, a small static page served on the chat port by Python's `http.ser
 
 | Step | What happens |
 |---|---|
-| 1. NVIDIA first-boot setup | Waits until NVIDIA's wizard has created a login user. Only you can accept NVIDIA's license, so this step is never skipped or automated. |
-| 2. Internet connection | Waits until Hugging Face is reachable. |
+| 1. NVIDIA first-boot setup | On first boot the Jetson starts in NVIDIA's wizard (`nv-oem-config.target`), where only you can accept NVIDIA's license, so this step is never skipped or automated. When you finish the wizard it switches to the normal system target, and that starts jetson-llm's setup. Setup also checks that a login user exists. |
+| 2. Internet connection | Waits until Hugging Face is reachable, using `curl` or `wget`. NVIDIA's JetPack 4.6 image has no `curl`, so setup installs it with apt. |
 | 3. Install llama.cpp | **L4T R32 (original Nano):** downloads prebuilt CUDA 10.2 binaries of llama.cpp b5050 from [kreier/llama.cpp-jetson.nano](https://github.com/kreier/llama.cpp-jetson.nano), pinned to a commit, and checks each file against its SHA-256 hash. **L4T R35 and newer (Orin, Xavier):** installs build tools, then compiles llama.cpp with `-DGGML_CUDA=ON` for the board's GPU (sm_87 on Orin, sm_72 on Xavier). |
 | 4. Download the model | Resumable download from Hugging Face. The file must start with the `GGUF` magic bytes and there must be enough free disk space first. |
 | 5. Start the chat server | Creates the unprivileged `jetsonllm` user (in the `video` group for GPU access), enables `jetson-llm.service` and waits for `/health` to report the model as loaded. |
@@ -54,6 +54,15 @@ On boards with 4 GB or less, setup adds a swap file (`SWAP_GB`). With `HEADLESS=
 the default boot target to the text console, which frees about 1 GB of shared CPU/GPU memory from
 the next boot on.
 
+### Logs
+
+| File | Contents |
+|---|---|
+| `/opt/jetson-llm/state/setup.log` | One line per setup step. Also shown on the progress page |
+| `/opt/jetson-llm/state/apt.log` | Full apt output |
+| `/opt/jetson-llm/state/build.log` | llama.cpp compiler output (Orin) |
+| `journalctl -u jetson-llm` | The running server |
+
 ### Failures and retries
 
 Each step checks whether its work is already done: the runtime is marked done, the model file is
@@ -71,6 +80,19 @@ llama-server -m <model> --host 0.0.0.0 --port $PORT -ngl $GPU_LAYERS -c $CONTEXT
 
 `llama-server` provides the chat web page and the OpenAI-compatible API under `/v1`. The service
 restarts automatically if it stops.
+
+## How it was tested
+
+- `tests/run.sh` (48 checks, run by CI on every push) covers model selection, patching a small fake
+  SD card image, and a simulated first boot that includes a failure.
+- NVIDIA's real JetPack 4.6.1 image for the Jetson Nano was patched with `build-image.sh` and booted
+  under ARM emulation, with QEMU running the real systemd and showing 4 GB of RAM. The root partition was
+  enlarged as NVIDIA's wizard does on a real card, and the wizard's own handover commands were run.
+  Setup then installed curl, verified and installed the CUDA 10.2 llama.cpp build against NVIDIA's
+  libraries, downloaded `qwen2.5-0.5b` and started the server. The server answered an OpenAI-style chat
+  request. After a reboot the server came back on its own without running setup again.
+  `sudo jetson-llm setup` reran cleanly. Emulation has no GPU, so llama.cpp fell back to the
+  CPU there.
 
 ## Security notes
 

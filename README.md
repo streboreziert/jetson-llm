@@ -33,6 +33,14 @@ on the Jetson.
   <br><sub>First boot: a progress page on <code>http://&lt;jetson&gt;.local:8080</code>, which becomes the chat when setup is done.</sub>
 </p>
 
+> [!NOTE]
+> **Tested on NVIDIA's real Jetson Nano image.** `build-image.sh` patched the official JetPack 4.6.1
+> SD card image. That system was then booted under ARM emulation (QEMU and systemd-nspawn) with
+> 4 GB of RAM and taken through NVIDIA's first-boot handover. Setup installed llama.cpp, downloaded
+> a model and answered a chat request through the API. After a reboot it went straight back to the
+> chat. Emulation has no GPU, so CUDA itself still needs a real board; every other part of the path
+> has been exercised.
+
 ## Features
 
 - **No terminal on the Jetson.** Setup runs at first boot and reports progress in your browser.
@@ -208,7 +216,7 @@ sudo ./install.sh                   # or: sudo ./install.sh --model qwen2.5-1.5b
 
 ```sh
 make lint     # shellcheck every script
-make test     # 46 tests: model logic, image patching, a simulated first boot (needs sudo)
+make test     # 48 tests: model logic, image patching, a simulated first boot (needs sudo)
 ```
 
 ```text

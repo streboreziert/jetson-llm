@@ -184,6 +184,16 @@ board_cuda_arch() {
     esac
 }
 
+# net_ok - true when the internet (Hugging Face) is reachable. NVIDIA's JetPack 4.6 image has wget
+# but no curl, so this works with either.
+net_ok() {
+    if command -v curl >/dev/null; then
+        curl -fsS -m 15 -o /dev/null "$JL_NET_CHECK_URL" 2>/dev/null
+    else
+        wget -q -T 15 -O /dev/null "$JL_NET_CHECK_URL" 2>/dev/null
+    fi
+}
+
 has_login_user() {
     awk -F: '$3 >= 1000 && $3 < 60000 { found = 1 } END { exit !found }' "$JL_SYSROOT/etc/passwd"
 }
@@ -304,16 +314,22 @@ runtime_check() {
     ( runtime_env; "$JL_DIR/bin/llama-server" --version ) >>"$JL_LOG" 2>&1
 }
 
+# apt_install PACKAGE... - installs packages; apt's own output goes to state/apt.log.
 apt_install() {
-    local i=0
+    local i=0 alog=$JL_STATE/apt.log
     while fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock >/dev/null 2>&1; do
         if [ $((i % 12)) -eq 0 ]; then log "Waiting for another software update to finish"; fi
         i=$((i + 1))
         sleep 5
     done
     export DEBIAN_FRONTEND=noninteractive
-    apt-get -o DPkg::Lock::Timeout=600 update -q >>"$JL_LOG" 2>&1
-    apt-get -o DPkg::Lock::Timeout=600 install -y -q "$@" >>"$JL_LOG" 2>&1
+    log "apt-get install $* (details: $alog)"
+    # An unreachable extra repository makes "update" fail; the install below can still work.
+    apt-get -o DPkg::Lock::Timeout=600 update -q >>"$alog" 2>&1
+    if ! apt-get -o DPkg::Lock::Timeout=600 install -y -q "$@" >>"$alog" 2>&1; then
+        tail -n 15 "$alog" >>"$JL_LOG"
+        return 1
+    fi
 }
 
 # Original Jetson Nano (JetPack 4, CUDA 10.2): pinned prebuilt binaries.
@@ -343,7 +359,7 @@ cmake_is_new_enough() {
 
 # Orin / Xavier (JetPack 5 and newer): build llama.cpp from source with CUDA.
 install_orin_runtime() {
-    local src=$JL_DIR/src/llama.cpp arch jobs
+    local src=$JL_DIR/src/llama.cpp arch jobs blog=$JL_STATE/build.log
     arch=$(board_cuda_arch)
     jobs=$(( $(board_ram_gb) / 2 ))
     [ "$jobs" -ge 1 ] || jobs=1
@@ -358,19 +374,23 @@ install_orin_runtime() {
     fi
     command -v nvcc >/dev/null || { log "nvcc still missing after installing nvidia-jetpack"; return 1; }
     if ! cmake_is_new_enough; then
-        apt_install python3-pip && python3 -m pip install -q --upgrade cmake >>"$JL_LOG" 2>&1 || return 1
+        apt_install python3-pip && python3 -m pip install -q --upgrade cmake >>"$blog" 2>&1 || return 1
         hash -r
     fi
     if [ ! -d "$src/.git" ]; then
         rm -rf "$src"
         log "Cloning llama.cpp ($LLAMA_CPP_REF)"
-        git clone -q --depth 1 --branch "$LLAMA_CPP_REF" https://github.com/ggml-org/llama.cpp "$src" >>"$JL_LOG" 2>&1 || return 1
+        git clone -q --depth 1 --branch "$LLAMA_CPP_REF" https://github.com/ggml-org/llama.cpp "$src" >>"$blog" 2>&1 || return 1
     fi
     status "Building llama.cpp with CUDA" "This takes about 20-40 minutes on an Orin Nano."
-    cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON \
+    log "Compiler output: $blog"
+    if ! cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON \
         -DCMAKE_CUDA_ARCHITECTURES="$arch" -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF \
-        -DLLAMA_BUILD_TESTS=OFF >>"$JL_LOG" 2>&1 || return 1
-    cmake --build "$src/build" --config Release -j "$jobs" --target llama-server llama-cli >>"$JL_LOG" 2>&1 || return 1
+        -DLLAMA_BUILD_TESTS=OFF >>"$blog" 2>&1 ||
+        ! cmake --build "$src/build" --config Release -j "$jobs" --target llama-server llama-cli >>"$blog" 2>&1; then
+        tail -n 20 "$blog" >>"$JL_LOG"
+        return 1
+    fi
     mkdir -p "$JL_DIR/bin"
     install -m 755 "$src/build/bin/llama-server" "$src/build/bin/llama-cli" "$JL_DIR/bin/"
 }

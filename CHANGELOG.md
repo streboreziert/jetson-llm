@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1 - 2026-12-14
+
+Found by booting NVIDIA's real JetPack 4.6.1 Jetson Nano image under ARM emulation:
+
+- **Fix:** NVIDIA's image has no `curl`, so setup waited at "Waiting for internet" forever. It now
+  checks the network with `wget` when curl is missing, then installs curl with apt.
+- apt and compiler output now go to `state/apt.log` and `state/build.log`, so the setup log and
+  progress page show only the steps (or the error when something fails).
+- The docs explain how setup starts when NVIDIA's first-boot wizard finishes, and how the project was tested.
+- Tests: 48 checks, including the internet check without curl.
+
 ## 0.2.0 - 2026-12-13
 
 - New setup progress page: a step list with checkmarks, a download progress bar, light and dark

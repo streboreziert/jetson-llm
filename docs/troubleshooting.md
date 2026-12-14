@@ -34,7 +34,11 @@ Ethernet or a supported USB Wi-Fi adapter.
 **"Not enough disk space"**: use a bigger microSD card (32 GB minimum, 64 GB recommended for the
 larger models) or choose a smaller model.
 
-**The llama.cpp build fails on Orin**: check `/opt/jetson-llm/state/setup.log`. Make sure JetPack's
+**"could not install curl"**: apt couldn't reach Ubuntu's servers. Check the network, then look at
+`/opt/jetson-llm/state/apt.log`. Setup retries by itself.
+
+**The llama.cpp build fails on Orin**: the end of the compiler output is in
+`/opt/jetson-llm/state/setup.log`, and all of it is in `/opt/jetson-llm/state/build.log`. Make sure JetPack's
 CUDA is installed (`nvcc --version`). You can pin a known-good version with
 `LLAMA_CPP_REF=<tag>` in `/opt/jetson-llm/config.env`, then run `sudo jetson-llm setup`.
 
