@@ -127,7 +127,7 @@ check "jetson-llm command is on PATH" "[ \"\$(readlink $r/usr/local/bin/jetson-l
 eq "chosen model is written to config.env" "$(sed -n 's/^MODEL=//p' "$r/opt/jetson-llm/config.env")" qwen2.5-1.5b
 eq "files belong to root" "$(find "$r/opt/jetson-llm" ! -user 0 | wc -l)" 0
 check "VERSION is installed" "[ -s $r/opt/jetson-llm/VERSION ]"
-check "chat page is installed" "grep -q 'Ask your Jetson anything' $r/opt/jetson-llm/web/index.html"
+check "chat page is installed" "grep -q 'Ask anything.' $r/opt/jetson-llm/web/index.html"
 umount "$work/mnt"
 check "other partitions are untouched" "cmp -s <(dd if='$img' bs=512 skip=2048 count=4096 status=none) <(dd if='$out' bs=512 skip=2048 count=4096 status=none)"
 cp "$img" "$work/plain.img"

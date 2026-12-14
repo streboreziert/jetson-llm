@@ -3,148 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>jetson-llm chat</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='10' fill='%231E6B47'/%3E%3Crect x='11' y='11' width='22' height='22' rx='3' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%23D9AE4E'/%3E%3C/svg%3E">
+<title>jetson-llm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23111'/%3E%3C/svg%3E">
 <style>
-:root{
-  --paper:#F6F7F5; --surface:#FFFFFF; --ink:#151A18; --muted:#5E6B65; --rule:#D8DED9;
-  --mask:#1E6B47; --mask-ink:#FFFFFF; --pad:#B8862B; --user:#E6EEE9; --err:#B42318;
-  --code:#F0F3F1; --shadow:0 1px 2px rgba(21,26,24,.06);
-}
-@media (prefers-color-scheme:dark){:root{
-  --paper:#0E1512; --surface:#141E1A; --ink:#E9EFEB; --muted:#8FA096; --rule:#25332D;
-  --mask:#3FB37A; --mask-ink:#06120C; --pad:#D9AE4E; --user:#1B2A23; --err:#F97066;
-  --code:#0B110E; --shadow:none;
-}}
+:root{--bg:#fff;--fg:#111;--muted:#8a8a8a;--line:#e6e6e6;--soft:#f3f3f3;--err:#c0362c}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#f2f2f2;--muted:#8a8a8a;--line:#262626;--soft:#161616;--err:#ff6b5e}}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
 button,textarea,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--mask);outline-offset:2px}
-.composer textarea:focus-visible{outline:none}
-.app{display:grid;grid-template-rows:auto 1fr auto;height:100%;max-width:52rem;margin:0 auto}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.app{display:grid;grid-template-rows:auto 1fr auto;height:100%;max-width:44rem;margin:0 auto}
 
-/* header */
-header{display:flex;align-items:center;gap:.75rem;padding:.9rem 1.25rem;border-bottom:1px solid var(--rule)}
-.mark{flex:none}.mark .bg{fill:var(--mask)}.mark .ln{stroke:var(--mask-ink)}.mark .via{fill:var(--pad)}
-.title{min-width:0;flex:1}
-.title b{display:block;font-size:1rem;letter-spacing:-.01em}
-.where{display:flex;align-items:center;gap:.45rem;font-size:.84rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dot{width:.5rem;height:.5rem;border-radius:50%;background:var(--muted);flex:none}
-.dot.ok{background:var(--mask)}.dot.busy{background:var(--pad)}.dot.down{background:var(--err)}
-.tool{border:1px solid var(--rule);background:var(--surface);border-radius:8px;padding:.4rem .75rem;font-size:.88rem;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem}
-.tool:hover{border-color:var(--muted)}
-.tool svg{width:16px;height:16px}
-.icon-only{padding:.4rem .5rem}
+header{display:flex;align-items:baseline;gap:1.25rem;padding:1.1rem 1.25rem}
+#model{flex:1;font-weight:600;font-size:.95rem}
+#state{color:var(--muted);font-weight:400}
+.link{border:0;background:none;padding:0;color:var(--muted);cursor:pointer;font-size:.9rem}
+.link:hover{color:var(--fg)}
 
-/* conversation */
-main{overflow-y:auto;padding:1.5rem 1.25rem 1rem;scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){main{scroll-behavior:auto}}
-.msg{margin:0 0 1.4rem}
+main{overflow-y:auto;padding:1rem 1.25rem}
+.msg{margin:0 0 1.75rem}
 .user{display:flex;justify-content:flex-end}
-.user .bubble{background:var(--user);border-radius:14px 14px 4px 14px;padding:.6rem .9rem;max-width:min(36rem,85%);white-space:pre-wrap;word-wrap:break-word}
-.bot{position:relative;padding-left:1.6rem}
-/* the reply runs along a trace that starts at a via */
-.bot::before{content:"";position:absolute;left:.3rem;top:1.15rem;bottom:.35rem;width:2px;background:var(--mask);opacity:.35;border-radius:1px}
-.bot::after{content:"";position:absolute;left:0;top:.42rem;width:.75rem;height:.75rem;border-radius:50%;border:2.5px solid var(--pad);background:var(--paper)}
-.bot.streaming::after{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--pad) 25%,transparent)}}
-@media (prefers-reduced-motion:reduce){.bot.streaming::after{animation:none}}
-.body{max-width:40rem;word-wrap:break-word}
+.user div{background:var(--soft);border-radius:18px;padding:.55rem 1rem;max-width:85%;white-space:pre-wrap;word-wrap:break-word}
+.body{word-wrap:break-word}
 .body>:first-child{margin-top:0}.body>:last-child{margin-bottom:0}
-.body p{margin:.55rem 0}
-.body ul,.body ol{margin:.5rem 0;padding-left:1.4rem}
-.body li{margin:.2rem 0}
-.body h3,.body h4,.body h5{margin:1rem 0 .4rem;line-height:1.3}
-.body a{color:var(--mask)}
-.body code{font:.88em/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border-radius:4px;padding:.1em .35em}
-.code{margin:.75rem 0;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--code)}
-.code-bar{display:flex;justify-content:space-between;align-items:center;padding:.3rem .4rem .3rem .8rem;border-bottom:1px solid var(--rule);font-size:.8rem;color:var(--muted)}
-.code-bar button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:.8rem;padding:.2rem .45rem;border-radius:5px}
-.code-bar button:hover{color:var(--ink);background:var(--rule)}
-.code pre{margin:0;padding:.8rem;overflow-x:auto}
+.body p{margin:.6rem 0}
+.body ul,.body ol{margin:.6rem 0;padding-left:1.3rem}
+.body h4{margin:1rem 0 .4rem;font-size:1rem}
+.body a{color:inherit}
+.body code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);border-radius:4px;padding:.1em .3em}
+.code{position:relative;margin:.8rem 0}
+.code pre{margin:0;background:var(--soft);border-radius:8px;padding:.9rem 1rem;overflow-x:auto}
 .code pre code{background:none;padding:0;font-size:.85rem}
+.code button{position:absolute;top:.4rem;right:.5rem;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.78rem}
+.code button:hover{color:var(--fg)}
 .think{margin:0 0 .6rem;color:var(--muted);font-size:.92rem}
 .think summary{cursor:pointer}
-.think div{border-left:2px solid var(--rule);padding-left:.8rem;margin-top:.3rem;white-space:pre-wrap}
-.meta{margin-top:.45rem;font-size:.8rem;color:var(--muted)}
+.think div{white-space:pre-wrap;margin-top:.3rem}
+.meta{margin-top:.4rem;font-size:.78rem;color:var(--muted)}
 .error{color:var(--err)}
-.cursor{display:inline-block;width:.5em;height:1.05em;vertical-align:-.15em;background:var(--muted);opacity:.6;animation:blink 1s step-end infinite}
+.cursor::after{content:"";display:inline-block;width:.45em;height:1em;vertical-align:-.12em;background:var(--muted);animation:blink 1s step-end infinite}
 @keyframes blink{50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.cursor{animation:none}}
+@media (prefers-reduced-motion:reduce){.cursor::after{animation:none}}
+.empty{height:100%;display:grid;place-items:center;color:var(--muted)}
 
-/* empty state */
-.empty{min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:2rem 0 4rem}
-.empty h1{font-size:clamp(1.7rem,4vw,2.3rem);line-height:1.15;letter-spacing:-.025em;margin:1.2rem 0 .5rem;font-weight:700}
-.empty p{margin:0 0 1.6rem;color:var(--muted);max-width:32rem}
-.tries{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}
-.try{text-align:left;border:1px solid var(--rule);background:var(--surface);border-radius:12px;padding:.75rem .9rem;cursor:pointer;box-shadow:var(--shadow);line-height:1.4;font-size:.93rem}
-.try:hover{border-color:var(--mask)}
+footer{padding:.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom))}
+#form{display:flex;align-items:flex-end;gap:.5rem;border:1px solid var(--line);border-radius:22px;padding:.35rem .35rem .35rem 1rem}
+#form:focus-within{border-color:var(--muted)}
+#input{flex:1;border:0;outline:0;background:none;resize:none;max-height:12rem;padding:.42rem 0;line-height:1.5}
+#input:focus-visible{outline:none}
+.send{flex:none;width:2.1rem;height:2.1rem;border:0;border-radius:50%;background:var(--fg);color:var(--bg);cursor:pointer;display:grid;place-items:center}
+.send:disabled{background:var(--line);color:var(--muted);cursor:default}
+.send svg{width:16px;height:16px}
 
-/* composer */
-footer{padding:.75rem 1.25rem calc(.9rem + env(safe-area-inset-bottom))}
-.composer{display:flex;align-items:flex-end;gap:.5rem;border:1px solid var(--rule);background:var(--surface);border-radius:14px;padding:.45rem .45rem .45rem .9rem;box-shadow:var(--shadow)}
-.composer:focus-within{border-color:var(--mask)}
-textarea{flex:1;border:0;outline:0;background:none;resize:none;max-height:12rem;padding:.4rem 0;line-height:1.5}
-.send{border:0;border-radius:10px;background:var(--mask);color:var(--mask-ink);padding:.5rem .95rem;font-weight:600;cursor:pointer;flex:none}
-.send:disabled{opacity:.45;cursor:default}
-.send.stop{background:var(--ink);color:var(--paper)}
-.note{margin:.5rem .2rem 0;font-size:.78rem;color:var(--muted)}
-
-/* settings */
-dialog{border:1px solid var(--rule);border-radius:14px;background:var(--surface);color:var(--ink);padding:1.4rem;width:min(28rem,calc(100% - 2rem))}
-dialog::backdrop{background:rgba(10,14,12,.45)}
-dialog h2{margin:0 0 1rem;font-size:1.15rem}
-label{display:block;font-size:.88rem;font-weight:600;margin:.9rem 0 .3rem}
-label span{font-weight:400;color:var(--muted)}
-dialog textarea,dialog input[type=text],dialog input[type=password],dialog input[type=number]{width:100%;border:1px solid var(--rule);border-radius:8px;background:var(--paper);padding:.5rem .6rem}
-dialog textarea{min-height:5rem;resize:vertical}
-input[type=range]{width:100%;accent-color:var(--mask)}
-.row{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.3rem}
-
-@media (max-width:560px){
-  header{padding:.75rem 1rem}.tool .label{display:none}.tool{padding:.4rem .5rem}
-  main{padding:1rem}footer{padding-left:.75rem;padding-right:.75rem}
-}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--fg);padding:1.5rem;width:min(26rem,calc(100% - 2rem));box-shadow:0 10px 40px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog h2{margin:0 0 .5rem;font-size:1rem}
+label{display:block;font-size:.85rem;color:var(--muted);margin:1rem 0 .3rem}
+dialog textarea,dialog input:not([type=range]){width:100%;border:1px solid var(--line);border-radius:8px;background:none;padding:.5rem .6rem}
+dialog textarea{min-height:4.5rem;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--fg)}
+.row{display:flex;justify-content:flex-end;gap:1.25rem;align-items:center;margin-top:1.4rem}
+.btn{border:0;border-radius:8px;background:var(--fg);color:var(--bg);padding:.45rem 1rem;cursor:pointer}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <svg class="mark" width="36" height="36" viewBox="0 0 44 44" aria-hidden="true"><rect class="bg" width="44" height="44" rx="10"/><rect class="ln" x="11" y="11" width="22" height="22" rx="3" fill="none" stroke-width="2.5"/><path class="ln" d="M16 4v6M22 4v6M28 4v6M16 34v6M22 34v6M28 34v6M4 16h6M4 22h6M4 28h6M34 16h6M34 22h6M34 28h6" stroke-width="2.5" stroke-linecap="round"/><circle class="via" cx="22" cy="22" r="4"/></svg>
-    <div class="title">
-      <b id="model">Local model</b>
-      <span class="where"><span class="dot" id="dot"></span><span id="state">Connecting to the Jetson</span></span>
-    </div>
-    <button class="tool" id="new" title="Start a new chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="label">New chat</span></button>
-    <button class="tool icon-only" id="open-settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <div id="model"><span id="name">jetson-llm</span> <span id="state"></span></div>
+    <button class="link" id="new">New chat</button>
+    <button class="link" id="open-settings">Settings</button>
   </header>
 
   <main id="log" aria-live="polite"></main>
 
   <footer>
-    <form class="composer" id="form">
-      <textarea id="input" rows="1" placeholder="Message your Jetson" aria-label="Message"></textarea>
-      <button class="send" id="send" type="submit" disabled>Send</button>
+    <form id="form">
+      <textarea id="input" rows="1" placeholder="Message" aria-label="Message"></textarea>
+      <button class="send" id="send" type="submit" disabled aria-label="Send">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
+      </button>
     </form>
-    <p class="note">Runs on this Jetson, so your messages stay on your network. Answers can be wrong.</p>
   </footer>
 </div>
 
 <dialog id="settings">
-  <form method="dialog" id="settings-form">
+  <form method="dialog">
     <h2>Settings</h2>
-    <label for="s-system">Instructions for the model <span>(optional)</span></label>
-    <textarea id="s-system" placeholder="For example: Answer briefly. I'm an electronics engineer."></textarea>
+    <label for="s-system">Instructions for the model</label>
+    <textarea id="s-system" placeholder="Optional"></textarea>
     <label for="s-temp">Creativity <span id="s-temp-val"></span></label>
     <input id="s-temp" type="range" min="0" max="1.5" step="0.1">
-    <label for="s-max">Longest reply <span>(tokens)</span></label>
+    <label for="s-max">Longest reply, in tokens</label>
     <input id="s-max" type="number" min="16" max="8192" step="16">
-    <label for="s-key">API key <span>(only if this Jetson has one set)</span></label>
+    <label for="s-key">API key, if this Jetson has one</label>
     <input id="s-key" type="password" autocomplete="off">
     <div class="row">
-      <button class="tool" value="cancel" formnovalidate>Cancel</button>
-      <button class="send" value="save" id="s-save">Save</button>
+      <button class="link" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn" value="save" id="s-save">Save</button>
     </div>
   </form>
 </dialog>
@@ -158,14 +114,10 @@ const store = {
 };
 let messages = store.get("jl.messages", []);
 let settings = Object.assign({ system: "", temperature: 0.7, max_tokens: 768, apiKey: "" }, store.get("jl.settings", {}));
-let modelName = "the model";
+let named = false;
 let controller = null;
-
-const SUGGESTIONS = [
-  "Explain how a buck converter works, in plain words",
-  "Write a Python script that blinks an LED on a Jetson GPIO pin",
-  "Give me three useful things a local LLM can do at home",
-];
+const SEND_ICON = $("#send").innerHTML;
+const STOP_ICON = '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor"/></svg>';
 
 // ---- markdown (escaped first, so model output can't inject HTML) ----
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -179,7 +131,7 @@ function inline(s) {
 function md(src) {
   const blocks = [];
   src = src.replace(/```([\w+-]*)[^\n]*\n?([\s\S]*?)(?:```|$)/g, (m, lang, code) => {
-    blocks.push({ lang, code: code.replace(/\n$/, "") });
+    blocks.push(code.replace(/\n$/, ""));
     return "\n\u0000" + (blocks.length - 1) + "\u0000\n";
   });
   let html = "", list = null, para = [];
@@ -189,13 +141,10 @@ function md(src) {
     let m;
     if ((m = line.trim().match(/^\u0000(\d+)\u0000$/))) {
       endPara(); endList();
-      const b = blocks[+m[1]];
-      html += '<div class="code"><div class="code-bar"><span>' + esc(b.lang || "code") +
-        '</span><button type="button" data-copy>Copy</button></div><pre><code>' + esc(b.code) + "</code></pre></div>";
+      html += '<div class="code"><button type="button" data-copy>Copy</button><pre><code>' + esc(blocks[+m[1]]) + "</code></pre></div>";
     } else if ((m = line.match(/^(#{1,4})\s+(.*)/))) {
       endPara(); endList();
-      const l = Math.min(m[1].length + 2, 5);
-      html += "<h" + l + ">" + inline(m[2]) + "</h" + l + ">";
+      html += "<h4>" + inline(m[2]) + "</h4>";
     } else if ((m = line.match(/^\s*[-*•]\s+(.*)/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)/))) {
       const kind = /^\s*\d/.test(line) ? "ol" : "ul";
       endPara();
@@ -221,41 +170,30 @@ function splitThinking(text) {
 }
 
 // ---- rendering ----
-function emptyState() {
-  return '<div class="empty">' + $(".mark").outerHTML.replace('width="36" height="36"', 'width="56" height="56"') +
-    "<h1>Ask your Jetson anything</h1><p>" + esc(modelName) +
-    " is running right here on the board. Nothing you type leaves your network.</p><div class=\"tries\">" +
-    SUGGESTIONS.map((s) => '<button class="try" type="button">' + esc(s) + "</button>").join("") + "</div></div>";
-}
 function botHTML(m, streaming) {
   const parts = splitThinking(m.content || "");
-  const think = m.reasoning || parts.think;
+  const think = (m.reasoning || parts.think).trim();
   let h = "";
-  if (think.trim()) {
-    h += '<details class="think"' + (parts.thinking && streaming ? " open" : "") + "><summary>" +
-      (parts.thinking && streaming ? "Thinking" : "Thought it through") + "</summary><div>" + esc(think.trim()) + "</div></details>";
-  }
-  h += '<div class="body">' + md(parts.answer.trim()) + (streaming ? '<span class="cursor"></span>' : "") + "</div>";
+  if (think) h += '<details class="think"' + (parts.thinking && streaming ? " open" : "") + "><summary>Thinking</summary><div>" + esc(think) + "</div></details>";
+  h += '<div class="body' + (streaming ? " cursor" : "") + '">' + md(parts.answer.trim()) + "</div>";
   if (m.error) h += '<div class="meta error">' + esc(m.error) + "</div>";
   else if (m.meta) h += '<div class="meta">' + esc(m.meta) + "</div>";
   return h;
 }
 function render() {
   const log = $("#log");
-  if (!messages.length) { log.innerHTML = emptyState(); return; }
+  if (!messages.length) { log.innerHTML = '<div class="empty">Ask anything.</div>'; return; }
   log.innerHTML = messages.map((m, i) => m.role === "user"
-    ? '<div class="msg user"><div class="bubble">' + esc(m.content) + "</div></div>"
-    : '<div class="msg bot' + (controller && i === messages.length - 1 ? " streaming" : "") + '">' +
-      botHTML(m, controller && i === messages.length - 1) + "</div>").join("");
+    ? '<div class="msg user"><div>' + esc(m.content) + "</div></div>"
+    : '<div class="msg bot">' + botHTML(m, !!controller && i === messages.length - 1) + "</div>").join("");
   log.scrollTop = log.scrollHeight;
 }
 function updateLast() {
-  const el = $("#log").lastElementChild;
+  const log = $("#log"), el = log.lastElementChild;
   if (!el) return render();
-  const nearBottom = $("#log").scrollHeight - $("#log").scrollTop - $("#log").clientHeight < 120;
+  const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
   el.innerHTML = botHTML(messages[messages.length - 1], !!controller);
-  el.classList.toggle("streaming", !!controller);
-  if (nearBottom) $("#log").scrollTop = $("#log").scrollHeight;
+  if (nearBottom) log.scrollTop = log.scrollHeight;
 }
 function save() { store.set("jl.messages", messages); }
 
@@ -317,32 +255,31 @@ async function send(text) {
 }
 function setBusy(busy) {
   const b = $("#send");
-  b.textContent = busy ? "Stop" : "Send";
-  b.classList.toggle("stop", busy);
+  b.innerHTML = busy ? STOP_ICON : SEND_ICON;
+  b.setAttribute("aria-label", busy ? "Stop" : "Send");
   b.type = busy ? "button" : "submit";
   b.disabled = !busy && !$("#input").value.trim();
 }
 
 async function checkServer() {
-  let state = "down", text = "Can't reach the Jetson";
+  let state = "can't be reached";
   try {
     const r = await fetch("health", { cache: "no-store" });
-    if (r.ok) { state = "ok"; text = "Running on this Jetson"; }
-    else if (r.status === 503) { state = "busy"; text = "Loading the model"; }
+    if (r.ok) state = "";
+    else if (r.status === 503) state = "is loading";
   } catch (e) { /* offline */ }
-  $("#dot").className = "dot " + state;
-  $("#state").textContent = text;
-  if (state === "ok" && modelName === "the model") {
+  $("#state").textContent = state;
+  if (!state && !named) {
     try {
       const j = await (await fetch("v1/models", { headers: headers() })).json();
       const id = j.data && j.data[0] && j.data[0].id;
       if (id) {
-        modelName = id.split("/").pop().replace(/\.gguf$/, "");
-        $("#model").textContent = modelName;
-        document.title = modelName + " on your Jetson";
-        if (!messages.length) render();
+        named = true;
+        const name = id.split("/").pop().replace(/\.gguf$/, "");
+        $("#name").textContent = name;
+        document.title = name;
       }
-    } catch (e) { /* keep default name */ }
+    } catch (e) { /* keep the default name */ }
   }
 }
 
@@ -350,12 +287,12 @@ async function checkServer() {
 function openSettings() {
   $("#s-system").value = settings.system;
   $("#s-temp").value = settings.temperature;
-  $("#s-temp-val").textContent = "(" + (+settings.temperature).toFixed(1) + ")";
+  $("#s-temp-val").textContent = (+settings.temperature).toFixed(1);
   $("#s-max").value = settings.max_tokens;
   $("#s-key").value = settings.apiKey;
   $("#settings").showModal();
 }
-$("#s-temp").addEventListener("input", (e) => { $("#s-temp-val").textContent = "(" + (+e.target.value).toFixed(1) + ")"; });
+$("#s-temp").addEventListener("input", (e) => { $("#s-temp-val").textContent = (+e.target.value).toFixed(1); });
 $("#settings").addEventListener("close", () => {
   if ($("#settings").returnValue !== "save") return;
   settings = {
@@ -365,7 +302,7 @@ $("#settings").addEventListener("close", () => {
     apiKey: $("#s-key").value.trim(),
   };
   store.set("jl.settings", settings);
-  modelName = "the model"; checkServer();
+  named = false; checkServer();
 });
 
 // ---- events ----
@@ -386,15 +323,12 @@ $("#send").addEventListener("click", () => { if (controller) controller.abort();
 $("#new").addEventListener("click", () => { if (controller) controller.abort(); messages = []; save(); render(); input.focus(); });
 $("#open-settings").addEventListener("click", openSettings);
 $("#log").addEventListener("click", (e) => {
-  const t = e.target.closest(".try");
-  if (t) { send(t.textContent); return; }
   const c = e.target.closest("[data-copy]");
-  if (c) {
-    const code = c.closest(".code").querySelector("code").textContent;
-    const done = () => { c.textContent = "Copied"; setTimeout(() => (c.textContent = "Copy"), 1500); };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
-    else { const ta = document.createElement("textarea"); ta.value = code; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done(); }
-  }
+  if (!c) return;
+  const code = c.parentElement.querySelector("code").textContent;
+  const done = () => { c.textContent = "Copied"; setTimeout(() => (c.textContent = "Copy"), 1500); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
+  else { const ta = document.createElement("textarea"); ta.value = code; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done(); }
 });
 
 // A reply that was cut off by a reload is marked as stopped.

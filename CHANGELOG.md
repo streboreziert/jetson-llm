@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 - 2026-12-14
+
+- Simpler look everywhere. The chat page is black and white with just the model name, the
+  conversation and a message box. The setup page is a plain checklist with a thin progress line.
+- Shorter README: what it is, a demo, quick start and models. Settings, commands and the API moved
+  to `docs/configuration.md`.
+- New demo recorded on NVIDIA's Jetson Nano image under emulation.
+
 ## 0.3.0 - 2026-12-14
 
 - New chat page served from the Jetson, replacing llama.cpp's default one. It streams replies,
