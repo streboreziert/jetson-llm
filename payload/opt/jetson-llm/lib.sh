@@ -31,7 +31,7 @@ lib libggml-cuda.so c01d107a459f3bae6b2c850a88176176295a4cef7d6881f9128887fb20b2
 # shellcheck disable=SC2034
 load_config() {
     MODEL=auto MODEL_URL='' CONTEXT=2048 PORT=8080 API_KEY='' GPU_LAYERS=99
-    HEADLESS=yes SWAP_GB=4 LLAMA_CPP_REF=master EXTRA_ARGS=''
+    HEADLESS=yes SWAP_GB=4 LLAMA_CPP_REF=master EXTRA_ARGS='' CHAT_UI=jetson
     # shellcheck disable=SC1090
     if [ -r "$JL_CONFIG" ]; then . "$JL_CONFIG"; fi
     return 0
@@ -79,34 +79,43 @@ write_page() {
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>jetson-llm · setting up</title>
+<title>Setting up jetson-llm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='10' fill='%231E6B47'/%3E%3Crect x='11' y='11' width='22' height='22' rx='3' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%23D9AE4E'/%3E%3C/svg%3E">
 <noscript><meta http-equiv="refresh" content="5"></noscript>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--fg:#14171c;--muted:#5d6673;--line:#e3e6ea;--ok:#16a34a;--run:#2563eb;--err:#dc2626;--code:#f1f3f5}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--fg:#e6edf3;--muted:#8b949e;--line:#30363d;--ok:#3fb950;--run:#58a6ff;--err:#f85149;--code:#0d1117}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif}
-main{max-width:40rem;margin:0 auto;padding:3rem 1.25rem}
-header{display:flex;gap:.9rem;align-items:center;margin-bottom:1.5rem}
-header svg{flex:none}h1{font-size:1.35rem;margin:0}.sub{margin:.1rem 0 0;color:var(--muted);font-size:.9rem}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5rem 1.25rem}
-ol{list-style:none;margin:0;padding:0}li{display:flex;gap:.85rem;padding:.9rem 0;border-bottom:1px solid var(--line)}li:last-child{border:0}li>div{flex:1;min-width:0}
-.dot{flex:none;width:1.4rem;height:1.4rem;border-radius:50%;border:2px solid var(--line);margin-top:.05rem;display:grid;place-items:center;font-size:.8rem;font-weight:700;color:#fff}
-.done .dot{background:var(--ok);border-color:var(--ok)}.done .dot::after{content:"✓"}
-.active .dot{border-color:var(--run);border-top-color:transparent;animation:spin 1s linear infinite}
-.error .dot{background:var(--err);border-color:var(--err)}.error .dot::after{content:"!"}
-.todo b{color:var(--muted);font-weight:500}li p{margin:.2rem 0 0}.d{color:var(--muted);font-size:.88rem;word-break:break-word}
+:root{--paper:#F6F7F5;--surface:#FFFFFF;--ink:#151A18;--muted:#5E6B65;--rule:#D8DED9;--mask:#1E6B47;--mask-ink:#FFFFFF;--pad:#B8862B;--err:#B42318;--code:#F0F3F1}
+@media (prefers-color-scheme:dark){:root{--paper:#0E1512;--surface:#141E1A;--ink:#E9EFEB;--muted:#8FA096;--rule:#25332D;--mask:#3FB37A;--mask-ink:#06120C;--pad:#D9AE4E;--err:#F97066;--code:#0B110E}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:38rem;margin:0 auto;padding:3.5rem 1.25rem 3rem}
+header{display:flex;gap:.9rem;align-items:center;margin-bottom:2.2rem}
+.mark{flex:none}.mark .bg{fill:var(--mask)}.mark .ln{stroke:var(--mask-ink)}.mark .via{fill:var(--pad)}
+h1{font-size:1.5rem;line-height:1.2;letter-spacing:-.02em;margin:0}.sub{margin:.2rem 0 0;color:var(--muted);font-size:.9rem}
+ol{list-style:none;margin:0;padding:0}
+li{position:relative;display:flex;gap:1rem;padding:0 0 1.6rem}
+li:last-child{padding-bottom:0}
+/* the steps are joined by a trace that fills in as each one finishes */
+li:not(:last-child)::before{content:"";position:absolute;left:calc(.75rem - 1px);top:1.5rem;bottom:0;width:2px;border-radius:1px;background:var(--rule)}
+li.done:not(:last-child)::before{background:var(--mask)}
+li>div{flex:1;min-width:0}
+.dot{flex:none;width:1.5rem;height:1.5rem;border-radius:50%;border:2px solid var(--rule);background:var(--paper);display:grid;place-items:center;font-size:.8rem;font-weight:700;color:var(--mask-ink);position:relative;z-index:1}
+.done .dot{background:var(--mask);border-color:var(--mask)}.done .dot::after{content:"✓"}
+.active .dot{border:2.5px solid var(--pad);border-top-color:transparent;animation:spin 1s linear infinite}
+.error .dot{background:var(--err);border-color:var(--err);color:#fff}.error .dot::after{content:"!"}
+b{font-weight:600}.todo b{color:var(--muted);font-weight:500}
+li p{margin:.25rem 0 0}.d{color:var(--muted);font-size:.9rem;word-break:break-word}
 .error p:first-of-type{color:var(--err)}
-.bar{height:6px;background:var(--line);border-radius:3px;margin-top:.55rem;overflow:hidden}.bar i{display:block;height:100%;background:var(--run);border-radius:3px}
-details{margin-top:1rem}summary{cursor:pointer;color:var(--muted);font-size:.9rem}
-pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:.8rem;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;max-height:22rem;overflow:auto}
-footer{margin-top:1.25rem;color:var(--muted);font-size:.85rem}
+.bar{height:6px;background:var(--rule);border-radius:3px;margin-top:.7rem;overflow:hidden}.bar i{display:block;height:100%;background:var(--mask);border-radius:3px;transition:width .6s ease}
+details{margin-top:2.2rem;border-top:1px solid var(--rule);padding-top:1rem}summary{cursor:pointer;color:var(--muted);font-size:.9rem}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:10px;padding:.8rem;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;max-height:22rem;overflow:auto}
+footer{margin-top:1.4rem;color:var(--muted);font-size:.85rem}
 @keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.active .dot{animation:none}.bar i{transition:none}}
 </style></head>
 <body><main id="jl-setup">
-<header><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#16a34a"/><rect x="11" y="11" width="22" height="22" rx="3" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M16 4v6M22 4v6M28 4v6M16 34v6M22 34v6M28 34v6M4 16h6M4 22h6M4 28h6M34 16h6M34 22h6M34 28h6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="22" r="3.5" fill="#fff"/></svg>
+<header><svg class="mark" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect class="bg" width="44" height="44" rx="10"/><rect class="ln" x="11" y="11" width="22" height="22" rx="3" fill="none" stroke-width="2.5"/><path class="ln" d="M16 4v6M22 4v6M28 4v6M16 34v6M22 34v6M28 34v6M4 16h6M4 22h6M4 28h6M34 16h6M34 22h6M34 28h6" stroke-width="2.5" stroke-linecap="round"/><circle class="via" cx="22" cy="22" r="4"/></svg>
 <div><h1>Setting up your local LLM</h1>
 EOF
-        printf '<p class="sub">%s</p></div></header>\n<div class="card"><ol>\n' "$(esc "${JL_SUBTITLE:-jetson-llm}")"
+        printf '<p class="sub">%s</p></div></header>\n<ol>\n' "$(esc "${JL_SUBTITLE:-jetson-llm}")"
         for ((i = 1; i <= n; i++)); do
             if ((i < JL_STEP)); then cls="done"
             elif ((i == JL_STEP)); then cls=active; [ -n "$JL_ERROR" ] && cls=error
@@ -120,7 +129,7 @@ EOF
             fi
             printf '</div></li>\n'
         done
-        printf '</ol></div>\n<details><summary>Setup log</summary><pre>%s</pre></details>\n' \
+        printf '</ol>\n<details><summary>Setup log</summary><pre>%s</pre></details>\n' \
             "$(tail -n 40 "$JL_LOG" 2>/dev/null | html_escape)"
         cat <<'EOF'
 <footer>This page updates by itself. When setup is done, the chat opens at this same address.</footer>

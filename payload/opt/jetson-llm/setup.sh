@@ -60,7 +60,7 @@ log "Board: $(board_model), L4T R$L4T, $RAM GB RAM"
 resolve_model "$RAM" "$L4T" || fail "$M_NOTE"
 if [ -n "$M_NOTE" ]; then log "Note: $M_NOTE"; fi
 log "Model: $M_NAME ($M_URL)"
-JL_SUBTITLE="$(board_model) · $RAM GB · $M_NAME"
+JL_SUBTITLE="$M_NAME on $(board_model) with $RAM GB"
 
 setup_swap "$RAM" || log "Could not create the swap file; carrying on without it."
 

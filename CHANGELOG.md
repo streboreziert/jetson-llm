@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 - 2026-12-14
+
+- New chat page served from the Jetson, replacing llama.cpp's default one. It streams replies,
+  renders markdown and code blocks with a copy button, folds Qwen3 "thinking" away, shows tokens
+  per second, keeps the conversation in the browser, has settings (instructions, creativity,
+  reply length, API key), and works in light and dark mode and on phones. `CHAT_UI=llama` brings
+  back llama.cpp's own page.
+- The setup page and banner were redesigned to match, with colors taken from circuit boards and the
+  steps joined by a trace.
+- An animated demo at the top of the README: setup progress, then a reply recorded on NVIDIA's
+  Jetson Nano image under emulation.
+- Cleaner terminal output from `build-image.sh` and `jetson-llm status`.
+
 ## 0.2.1 - 2026-12-14
 
 Found by booting NVIDIA's real JetPack 4.6.1 Jetson Nano image under ARM emulation:

@@ -7,8 +7,10 @@ in=${1:?usage: inject-image.sh INPUT OUTPUT.img [MODEL]}
 out=${2:?usage: inject-image.sh INPUT OUTPUT.img [MODEL]}
 model=${3:-}
 here=$(cd "$(dirname "$0")" && pwd)
+if [ -t 1 ]; then G=$'\033[32m' D=$'\033[2m' R=$'\033[0m'; else G='' D='' R=''; fi
+say() { printf '%s>%s %s\n' "$G" "$R" "$*"; }
 
-echo "==> Unpacking $(basename "$in") (a few minutes)"
+say "Unpacking $(basename "$in") (takes a few minutes)"
 case $in in
     *.zip) unzip -p "$in" '*.img' >"$out" ;;
     *.xz) xz -dc "$in" >"$out" ;;
@@ -21,7 +23,7 @@ if [ "$size" -lt "${MIN_IMAGE_BYTES:-1000000000}" ]; then
     rm -f "$out"; exit 1
 fi
 
-echo "==> Finding the root partition (APP)"
+say "Finding the root partition"
 json=$(sfdisk --json "$out" 2>/dev/null)
 start=$(jq -r '.partitiontable.partitions[] | select(.name == "APP") | .start' <<<"$json" | head -n 1)
 if [ -z "$start" ]; then start=$(jq -r '.partitiontable.partitions[0].start' <<<"$json"); fi
@@ -34,9 +36,9 @@ if [ ! -f "$mnt/etc/nv_tegra_release" ]; then
     echo "No /etc/nv_tegra_release in the image. Is this a Jetson SD card image?" >&2
     exit 1
 fi
-echo "    $(head -n 1 "$mnt/etc/nv_tegra_release")"
+printf '  %sFound %s%s\n' "$D" "$(head -n 1 "$mnt/etc/nv_tegra_release" | cut -d, -f1-2 | sed 's/^# //')" "$R"
 
-echo "==> Adding jetson-llm"
+say "Adding jetson-llm"
 "$here/install-payload.sh" "$mnt" "$model"
 sync
-echo "==> Wrote $out"
+say "Wrote $(basename "$out")"

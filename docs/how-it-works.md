@@ -27,6 +27,13 @@ work as usual.
 
 ## First boot
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/setup-page-dark.png">
+    <img src="assets/setup-page-light.png" alt="The setup progress page" width="520">
+  </picture>
+</p>
+
 `jetson-llm-setup.service` runs `setup.sh`. It works through five steps and shows them on a
 progress page, a small static page served on the chat port by Python's `http.server`:
 
@@ -78,12 +85,16 @@ writes `state/setup-done` and disables its own service.
 llama-server -m <model> --host 0.0.0.0 --port $PORT -ngl $GPU_LAYERS -c $CONTEXT --alias <model name> [--api-key $API_KEY] $EXTRA_ARGS
 ```
 
-`llama-server` provides the chat web page and the OpenAI-compatible API under `/v1`. The service
+`llama-server` serves the OpenAI-compatible API under `/v1` and, through `--path`, the chat page in
+`/opt/jetson-llm/web/index.html`. That page is a single file with no outside dependencies, so it
+works without internet. It talks to `/v1/chat/completions` with streaming, keeps the conversation in
+the browser, and asks for the API key when the server needs one. Set `CHAT_UI=llama` to use
+llama.cpp's built-in page instead. The service
 restarts automatically if it stops.
 
 ## How it was tested
 
-- `tests/run.sh` (48 checks, run by CI on every push) covers model selection, patching a small fake
+- `tests/run.sh` (49 checks, run by CI on every push) covers model selection, patching a small fake
   SD card image, and a simulated first boot that includes a failure.
 - NVIDIA's real JetPack 4.6.1 image for the Jetson Nano was patched with `build-image.sh` and booted
   under ARM emulation, with QEMU running the real systemd and showing 4 GB of RAM. The root partition was
@@ -91,8 +102,8 @@ restarts automatically if it stops.
   Setup then installed curl, verified and installed the CUDA 10.2 llama.cpp build against NVIDIA's
   libraries, downloaded `qwen2.5-0.5b` and started the server. The server answered an OpenAI-style chat
   request. After a reboot the server came back on its own without running setup again.
-  `sudo jetson-llm setup` reran cleanly. Emulation has no GPU, so llama.cpp fell back to the
-  CPU there.
+  `sudo jetson-llm setup` reran cleanly. The chat page was served by that same llama.cpp build and
+  streamed a reply in a real browser. Emulation has no GPU, so llama.cpp fell back to the CPU there.
 
 ## Security notes
 

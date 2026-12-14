@@ -9,7 +9,8 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")" && pwd)
 
-die() { echo "Error: $*" >&2; exit 1; }
+if [ -t 1 ]; then B=$'\033[1m' G=$'\033[32m' D=$'\033[2m' RED=$'\033[31m' R=$'\033[0m'; else B='' G='' D='' RED='' R=''; fi
+die() { printf '%sError:%s %s\n' "$RED" "$R" "$*" >&2; exit 1; }
 usage() { sed -n '2,8s/^# \{0,1\}//p' "$0"; }
 
 list_models() {
@@ -69,7 +70,7 @@ if [ "$free_gb" -lt 30 ]; then
     echo "Warning: only $free_gb GB free here. The unpacked image needs up to about 30 GB." >&2
 fi
 
-echo "Building $out_name from $in_name"
+printf '%sBuilding %s%s from %s\n\n' "$B" "$out_name" "$R" "$in_name"
 if [ "$(uname -s)" = Linux ] && command -v sfdisk >/dev/null && command -v jq >/dev/null &&
     command -v unzip >/dev/null && command -v xz >/dev/null; then
     sudo_cmd=
@@ -82,7 +83,9 @@ else
     docker info >/dev/null 2>&1 || die "Docker is installed but not running. Start Docker Desktop and run this again."
     # The image's root file system is Linux ext4, so a small Ubuntu container (privileged, for the
     # loop mount) opens it and copies the files in.
-    docker run --rm --privileged \
+    tty_flag=''
+    [ -t 1 ] && tty_flag=-t
+    docker run --rm --privileged $tty_flag \
         -v "$repo":/repo -v "$in_dir":/in:ro \
         ubuntu:22.04 bash -c '
             set -e
@@ -92,14 +95,13 @@ else
         _ "$in_name" "$out_name" "$model"
 fi
 
+size=$(du -h "$repo/out/$out_name" | cut -f1)
 cat <<EOF
 
-Done: out/$out_name
+${G}Done.${R} ${B}out/$out_name${R} ${D}($size)${R}
 
 Next:
-  1. Flash it to a microSD card (32 GB or more) with balenaEtcher or Raspberry Pi Imager ("Use custom").
-  2. Put the card in the Jetson and power it on.
-  3. Finish NVIDIA's first-boot setup once: license, user name, Wi-Fi (with a screen, or over the
-     micro-USB serial console when headless).
-  4. Open http://<jetson-name>.local:8080 in a browser. It shows setup progress, then the chat.
+  1. Flash it to a microSD card of 32 GB or more with balenaEtcher or Raspberry Pi Imager.
+  2. Boot the Jetson and finish NVIDIA's first-boot setup: license, user name, Wi-Fi.
+  3. Open ${B}http://<jetson-name>.local:8080${R} to watch setup finish, then chat.
 EOF

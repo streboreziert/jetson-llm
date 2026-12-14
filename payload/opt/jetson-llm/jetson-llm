@@ -8,6 +8,15 @@ load_config
 RAM=$(board_ram_gb)
 L4T=$(board_l4t_major)
 L4T=${L4T:-99}
+if [ -t 1 ]; then B=$'\033[1m' G=$'\033[32m' Y=$'\033[33m' RED=$'\033[31m' D=$'\033[2m' R=$'\033[0m'; else B='' G='' Y='' RED='' D='' R=''; fi
+paint() {  # colours a systemd state word
+    case $1 in
+        active | "done") printf '%s%s%s' "$G" "$1" "$R" ;;
+        activating | reloading | waiting) printf '%s%s%s' "$Y" "$1" "$R" ;;
+        failed) printf '%s%s%s' "$RED" "$1" "$R" ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
 
 usage() {
     cat <<EOF
@@ -28,20 +37,20 @@ need_root() {
 }
 
 cmd_status() {
-    local ip
-    echo "Board:   $(board_model) ($RAM GB RAM, L4T R$L4T)"
-    echo "Model:   $(cat "$JL_STATE/model-name" 2>/dev/null || echo 'none yet')"
-    if [ -f "$JL_STATE/setup-done" ]; then
-        echo "Setup:   done"
-    else
-        echo "Setup:   $(systemctl is-active jetson-llm-setup.service 2>/dev/null) (follow it with: jetson-llm logs)"
+    local ip setup
+    if [ -f "$JL_STATE/setup-done" ]; then setup=$(paint "done")
+    else setup="$(paint "$(systemctl is-active jetson-llm-setup.service 2>/dev/null)") ${D}(follow it with: jetson-llm logs)${R}"
     fi
-    echo "Server:  $(systemctl is-active jetson-llm.service 2>/dev/null)"
-    echo "Chat:    $(chat_url)"
+    printf '%sjetson-llm %s%s\n\n' "$B" "$JL_VERSION" "$R"
+    printf '  %-8s %s\n' "Board" "$(board_model), $RAM GB RAM, L4T R$L4T"
+    printf '  %-8s %s\n' "Model" "$(cat "$JL_STATE/model-name" 2>/dev/null || echo 'none yet')"
+    printf '  %-8s %s\n' "Setup" "$setup"
+    printf '  %-8s %s\n' "Server" "$(paint "$(systemctl is-active jetson-llm.service 2>/dev/null)")"
+    printf '\n  %-8s %s%s%s\n' "Chat" "$B" "$(chat_url)" "$R"
     for ip in $(hostname -I 2>/dev/null); do
-        case $ip in *:*) ;; *) echo "         http://$ip:$PORT" ;; esac
+        case $ip in *:*) ;; *) printf '  %-8s http://%s:%s\n' "" "$ip" "$PORT" ;; esac
     done
-    echo "API:     $(chat_url)/v1  (OpenAI-compatible)"
+    printf '  %-8s %s/v1 %s(OpenAI-compatible)%s\n' "API" "$(chat_url)" "$D" "$R"
 }
 
 cmd_use() {

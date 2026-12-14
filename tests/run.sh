@@ -127,6 +127,7 @@ check "jetson-llm command is on PATH" "[ \"\$(readlink $r/usr/local/bin/jetson-l
 eq "chosen model is written to config.env" "$(sed -n 's/^MODEL=//p' "$r/opt/jetson-llm/config.env")" qwen2.5-1.5b
 eq "files belong to root" "$(find "$r/opt/jetson-llm" ! -user 0 | wc -l)" 0
 check "VERSION is installed" "[ -s $r/opt/jetson-llm/VERSION ]"
+check "chat page is installed" "grep -q 'Ask your Jetson anything' $r/opt/jetson-llm/web/index.html"
 umount "$work/mnt"
 check "other partitions are untouched" "cmp -s <(dd if='$img' bs=512 skip=2048 count=4096 status=none) <(dd if='$out' bs=512 skip=2048 count=4096 status=none)"
 cp "$img" "$work/plain.img"
@@ -201,7 +202,7 @@ check "server was enabled and started" "grep -q '^enable jetson-llm.service' $wo
 check "setup service disabled itself" "grep -q '^disable jetson-llm-setup.service' $work/systemctl.log"
 check "desktop switched off for next boot" "grep -q '^set-default multi-user.target' $work/systemctl.log"
 eq "llama-server gets the right flags" "$(JL_DIR=$J bash "$J/run-server.sh")" \
-    "llama-server -m $J/models/gemma-3-1b-it-Q4_K_M.gguf --host 0.0.0.0 --port $port -ngl 99 -c 2048 --alias gemma-3-1b"
+    "llama-server -m $J/models/gemma-3-1b-it-Q4_K_M.gguf --host 0.0.0.0 --port $port -ngl 99 -c 2048 --alias gemma-3-1b --path $J/web"
 eq "jetson-llm --version" "$(JL_DIR=$J JL_SYSROOT=$work/sys bash "$J/jetson-llm" --version)" "jetson-llm $(cat "$repo/VERSION")"
 pkill -f "jl-test-health-$port"
 /bin/sleep 0.5

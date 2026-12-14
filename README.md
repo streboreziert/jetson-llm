@@ -26,11 +26,8 @@ and serves a chat page and an OpenAI-compatible API on your network. You never t
 on the Jetson.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/setup-page-dark.png">
-    <img src="docs/assets/setup-page-light.png" alt="The setup progress page shown at http://jetson.local:8080 during first boot" width="560">
-  </picture>
-  <br><sub>First boot: a progress page on <code>http://&lt;jetson&gt;.local:8080</code>, which becomes the chat when setup is done.</sub>
+  <img src="docs/assets/demo.gif" alt="The setup progress page fills in step by step, then the chat page answers a question" width="720">
+  <br><sub>First boot on NVIDIA's Jetson Nano image: setup progress, then the chat. The reply was recorded under emulation without a GPU, so a real Nano answers several times faster.</sub>
 </p>
 
 > [!NOTE]
@@ -49,7 +46,9 @@ on the Jetson.
 - **14 tested model presets** from 0.5B to 8B (Qwen, Gemma, Llama), or any GGUF link.
 - **Picks safely.** A model too big for the board is swapped for one that fits, with a note in the log.
 - **Recovers by itself.** Each step resumes where it stopped after a network drop or reboot.
-- **Chat page plus an OpenAI-compatible API**, so existing apps and SDKs work unchanged.
+- **A clean chat page** that works in light and dark mode and on phones, with streaming replies,
+  code blocks you can copy, and collapsible "thinking" for Qwen3.
+- **An OpenAI-compatible API**, so existing apps and SDKs work unchanged.
 - **Runs unprivileged** as a `jetsonllm` user, with an optional API key.
 - **Switch models later** with one command: `sudo jetson-llm use qwen2.5-1.5b`.
 
@@ -140,7 +139,16 @@ Each model comes with its own license; Llama and Gemma have their own terms.
 
 ## Using it
 
-Open the chat page at `http://<jetson-name>.local:8080`, or use the API from any OpenAI client:
+Open `http://<jetson-name>.local:8080` on any phone or computer on your network.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/chat-dark.png">
+    <img src="docs/assets/chat-light.png" alt="The jetson-llm chat page with a question and the model's answer" width="720">
+  </picture>
+</p>
+
+The same address also serves the API, so any OpenAI client works:
 
 ```python
 from openai import OpenAI
@@ -175,6 +183,7 @@ Edit `config.env` before building the image. On a running Jetson, the file is at
 | `CONTEXT` | `2048` | Context length in tokens. 4096–8192 is fine on an Orin Nano |
 | `PORT` | `8080` | Port for the chat page and API |
 | `API_KEY` | | Requires this key for the API and chat. Empty means open to your network |
+| `CHAT_UI` | `jetson` | `jetson` for the jetson-llm chat page, `llama` for llama.cpp's built-in one |
 | `GPU_LAYERS` | `99` | Model layers to put on the GPU (99 = all) |
 | `HEADLESS` | `yes` | Boot to a text console from the second boot on. Frees about 1 GB of RAM |
 | `SWAP_GB` | `4` | Swap file size on boards with 4 GB or less |
@@ -216,7 +225,7 @@ sudo ./install.sh                   # or: sudo ./install.sh --model qwen2.5-1.5b
 
 ```sh
 make lint     # shellcheck every script
-make test     # 48 tests: model logic, image patching, a simulated first boot (needs sudo)
+make test     # 49 tests: model logic, image patching, a simulated first boot (needs sudo)
 ```
 
 ```text
@@ -224,6 +233,7 @@ build-image.sh              builds the SD card image (macOS through Docker, or L
 install.sh                  installs on a running Jetson
 config.env, models.conf     settings and model presets
 payload/opt/jetson-llm/     what goes onto the Jetson: setup, server launcher, jetson-llm command
+payload/opt/jetson-llm/web/ the chat page
 payload/etc/systemd/        the setup and server services
 tools/                      image patching helpers
 tests/run.sh                test suite, also run by CI on every push
